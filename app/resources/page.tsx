@@ -3,11 +3,10 @@
 import Link from 'next/link'
 import { categories } from './data'
 
-// Temporarily show only official/public support channels and omit empty categories.
 const visibleCategories = categories
   .map(category => ({
     ...category,
-    resources: category.resources.filter(resource => resource.isOfficial === true),
+    resources: category.resources.filter(resource => resource.isOfficial || resource.isPublicNonprofit),
   }))
   .filter(category => category.resources.length > 0)
 
@@ -153,17 +152,17 @@ export default function ResourcesPage() {
                   </p>
 
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 20px', alignItems: 'center' }}>
-                    {r.hotline && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ color: '#7A6B5D' }}><SvgPhone /></span>
+                    {r.hotline?.split('/').map(number => (
+                      <div key={number} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span aria-hidden="true" style={{ color: '#7A6B5D' }}><SvgPhone /></span>
                         <a
-                          href={`tel:${r.hotline.split('/')[0].trim().replace(/[^0-9+]/g, '')}`}
-                          style={{ fontSize: 16, color: '#E8A87C', fontWeight: 600, textDecoration: 'none' }}
+                          href={`tel:${number.split('（')[0].replace(/[^0-9+]/g, '')}`}
+                          style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: 16, color: '#884C31', fontWeight: 600 }}
                         >
-                          {r.hotline}
+                          {number.trim()}
                         </a>
                       </div>
-                    )}
+                    ))}
                     {r.email && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span style={{ color: '#7A6B5D' }}><SvgMail /></span>
