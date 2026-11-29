@@ -21,7 +21,10 @@ const clerk = {
     getSession: async () => { if (failClerk) throw new Error('credential error'); return liveSession },
     revokeSession: async id => { revoked.push(id); return {} },
   },
-  users: { getUser: async () => user },
+  users: {
+    getUser: async () => user,
+    getUserList: async () => ({ data: [] }),
+  },
 }
 const cache = new Map()
 function load(file) {
@@ -151,11 +154,28 @@ test('admin list reads conversations and commits an audit entry', async () => {
 test('admin user groups count visible conversations and are paginated', async () => {
   user.publicMetadata.role = 'admin'
   queryRows = Array.from({ length: 51 }, (_, i) => ({ userId: i ? `user_${i}` : null, conversationCount: 2 }))
-  const response = await feedback.GET(req('/api/feedback?view=users&offset=50'))
+  const originalGetUserList = clerk.users.getUserList
+  let lookup
+  clerk.users.getUserList = async (params) => {
+    lookup = params
+    return { data: [
+      { id: 'user_2', unsafeMetadata: { xiaoanNickname: ' 小岛 ' }, username: null },
+      { id: 'user_1', unsafeMetadata: { xiaoanNickname: '别名' }, username: 'clerk-name' },
+    ] }
+  }
+  const response = await feedback.GET(req('/api/feedback?view=users&offset=50')).finally(() => {
+    clerk.users.getUserList = originalGetUserList
+  })
   assert.equal(response.status, 200)
   const page = await response.json()
   assert.equal(page.items.length, 50)
-  assert.deepEqual(page.items[0], { userId: null, conversationCount: 2 })
+  assert.deepEqual(lookup, { userId: queryRows.slice(1, 50).map(row => row.userId), limit: 49 })
+  assert.deepEqual(page.items.slice(0, 4), [
+    { userId: null, displayName: null, conversationCount: 2 },
+    { userId: 'user_1', displayName: 'clerk-name', conversationCount: 2 },
+    { userId: 'user_2', displayName: '小岛', conversationCount: 2 },
+    { userId: 'user_3', displayName: null, conversationCount: 2 },
+  ])
   assert.equal(page.nextOffset, 100)
   assert.match(queryCalls[1].sql, /GROUP BY u\.clerk_user_id/)
   assert.match(queryCalls[1].sql, /c\.user_id IS NULL AND c\.expires_at>/)

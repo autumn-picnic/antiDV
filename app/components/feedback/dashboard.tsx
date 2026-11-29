@@ -9,7 +9,7 @@ import { collectFeedbackExport, collectSelectedFeedbackExport, downloadFeedbackW
 import type { ExportConversation, ExportFailure } from './export'
 
 interface RequestContext { started_at?: number, completed_at?: number, ip?: string, country?: string, region?: string, city?: string }
-interface UserGroup { userId: string | null, conversationCount: number }
+interface UserGroup { userId: string | null, displayName: string | null, conversationCount: number }
 interface Turn { reasoning?: string, debug?: ChatDebug, requestContext?: RequestContext, number: number, responseId: string, question: string, answer: string, score: number | null, comment: string | null }
 interface Contact { id: string, createdAt: string, message: string, name: string | null, phone: string | null, wechat: string | null, email: string | null }
 interface Page<T> { items: T[], nextOffset: number | null }
@@ -52,6 +52,13 @@ function useFeedbackPage<T>(query: string | null, version: number) {
 
 const button = 'min-h-11 rounded border border-gray-300 px-3 py-2 text-sm disabled:opacity-40 focus-visible:outline focus-visible:outline-2'
 const turnQuery = (id: string, offset: number) => `conversationId=${encodeURIComponent(id)}&offset=${offset}`
+
+function UserIdentity({ group }: { group: UserGroup }) {
+  return <>
+    <bdi className='block [overflow-wrap:anywhere]'>{group.displayName || (group.userId ? '注册用户' : '游客')}</bdi>
+    {group.userId && <span className='block text-xs font-normal text-gray-600 [overflow-wrap:anywhere]' dir='ltr'>{group.userId}</span>}
+  </>
+}
 
 function Pagination({ offset, nextOffset, onChange }: { offset: number, nextOffset: number | null, onChange: (offset: number) => void }) {
   return <div className='mt-4 flex gap-3'>
@@ -172,7 +179,7 @@ export default function FeedbackDashboard() {
     <div className='grid gap-6 md:grid-cols-[300px_minmax(0,1fr)]'>
       <section aria-label={group ? '会话列表' : '用户列表'} className='min-w-0'>
         {group && <button type='button' className={`${button} mb-3`} onClick={() => changeGroup(null)}>返回用户列表</button>}
-        <h2 className='mb-3 break-all text-sm font-semibold'>{group ? group.userId ?? '游客' : '用户列表'}</h2>
+        <h2 className='mb-3 text-sm font-semibold'>{group ? <UserIdentity group={group} /> : '用户列表'}</h2>
         {list.error && <p role='alert' className='text-red-700'>{list.error}</p>}
         {list.loading && <p role='status'>正在读取…</p>}
         {!list.loading && !list.error && !list.page.items.length && <p>{group ? '本页暂无会话' : '本页暂无用户'}</p>}
@@ -197,7 +204,7 @@ export default function FeedbackDashboard() {
           </li>)}</ul>
           : <ul className='space-y-2'>{users.page.items.map(item => <li key={item.userId ?? ''}>
             <button type='button' className={`${button} w-full bg-white text-left`} onClick={() => changeGroup(item)}>
-              <span className='block break-all font-medium'>{item.userId ?? '游客'}</span>
+              <span className='block font-medium'><UserIdentity group={item} /></span>
               <span className='block text-xs text-gray-600'>{item.conversationCount} 个会话</span>
             </button>
           </li>)}</ul>}
