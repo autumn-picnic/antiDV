@@ -193,7 +193,7 @@ test('admin conversation list filters registered users and guests without droppi
     assert.deepEqual(queryCalls[1].values, [50, userId])
   }
 })
-test('analysis detail selects masked transcripts and review diagnostics without prompts, drafts or IP', async () => {
+test('analysis detail returns requested Debug groups for authorized conversations', async () => {
   user.publicMetadata.role = 'admin'
   queryRows = [
     { responseId: 'r1', debug: { timings: { total_ms: 42 }, output_guard: { status: 'allow' } } },
@@ -206,12 +206,17 @@ test('analysis detail selects masked transcripts and review diagnostics without 
   const query = queryCalls.find(q => q.sql.includes('AS question'))
   assert.ok(query)
   assert.match(query.sql, /t\.content->>'user' AS question/)
-  assert.doesNotMatch(query.sql, /user_original|assistant_original|answer_requests|memory_content|user_profile|->'attempts'|->'reasoning'|->'ip'|->'city'/)
-  assert.match(query.sql, /t\.content->>'assistant' AS answer/)
-  assert.match(query.sql, /t\.content->'debug' AS debug/)
-  assert.match(query.sql, /'timings', d\.debug->'timings'/)
-  assert.match(query.sql, /'status', d\.debug->'output_guard'->'status'/)
-  assert.match(query.sql, /'diagnostics', d\.debug->'diagnostics'/)
+  assert.doesNotMatch(query.sql, /user_original|assistant_original|->'reasoning'|->'ip'|->'city'/)
+  assert.match(query.sql, /COALESCE\(t\.content->>'feedback_answer', t\.content->>'assistant'\) AS answer/)
+  assert.match(query.sql, /t\.content->'debug'\)::jsonb AS debug/)
+  const selected = query.sql.match(/WHERE field.key IN \(([^)]+)\)/)[1]
+  assert.deepEqual([...selected.matchAll(/'([^']+)'/g)].map(match => match[1]), [
+    'timings', 'safety', 'route', 'ground', 'models', 'output_guard',
+    'state', 'router_context', 'redaction', 'capsule_issues',
+    'memory_advice', 'experimental_decision_providers', 'resource_boundaries',
+    'memory_content', 'user_profile', 'answer_requests', 'memory',
+    'diagnostics', 'error',
+  ])
   assert.deepEqual(query.values, ['c1', 0])
   assert(queryCalls.some(q => q.sql.includes('xiaoan_admin_access') && q.values[1] === 'read_conversation'))
   assert.equal(queryCalls.at(-1).sql, 'COMMIT')
