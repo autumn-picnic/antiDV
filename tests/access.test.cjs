@@ -193,16 +193,25 @@ test('admin conversation list filters registered users and guests without droppi
     assert.deepEqual(queryCalls[1].values, [50, userId])
   }
 })
-test('analysis detail selects masked transcripts and omits raw originals, diagnostics and IP', async () => {
+test('analysis detail selects masked transcripts and review diagnostics without prompts, drafts or IP', async () => {
   user.publicMetadata.role = 'admin'
+  queryRows = [
+    { responseId: 'r1', debug: { timings: { total_ms: 42 }, output_guard: { status: 'allow' } } },
+    { responseId: 'r2', debug: { diagnostics: { stage: 'response', code: 'content_filter' } } },
+    { responseId: 'r3', debug: null },
+  ]
   const response = await feedback.GET(req('/api/feedback?conversationId=c1'))
   assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { items: queryRows, nextOffset: null })
   const query = queryCalls.find(q => q.sql.includes('AS question'))
   assert.ok(query)
   assert.match(query.sql, /t\.content->>'user' AS question/)
-  assert.doesNotMatch(query.sql, /user_original|assistant_original|->'debug'|->>'reasoning'|->'ip'|->'city'/)
+  assert.doesNotMatch(query.sql, /user_original|assistant_original|answer_requests|memory_content|user_profile|->'attempts'|->'reasoning'|->'ip'|->'city'/)
   assert.match(query.sql, /t\.content->>'assistant' AS answer/)
-  assert.match(query.sql, /NULL AS debug, NULL AS reasoning/)
+  assert.match(query.sql, /t\.content->'debug' AS debug/)
+  assert.match(query.sql, /'timings', d\.debug->'timings'/)
+  assert.match(query.sql, /'status', d\.debug->'output_guard'->'status'/)
+  assert.match(query.sql, /'diagnostics', d\.debug->'diagnostics'/)
   assert.deepEqual(query.values, ['c1', 0])
   assert(queryCalls.some(q => q.sql.includes('xiaoan_admin_access') && q.values[1] === 'read_conversation'))
   assert.equal(queryCalls.at(-1).sql, 'COMMIT')
