@@ -35,9 +35,8 @@ export async function adminConversations(actor: Actor, offset: number, view: Adm
   const client = await feedbackDatabase().connect()
   try {
     await client.query('BEGIN')
-    // Analysis consent applies to every list/detail/export query. Read audit is
-    // committed before returning data. Only de-identified transcript fields are
-    // selected: raw originals, debug prompts, reasoning and IP/location stay out.
+    // Analysis consent applies to every view. The read audit is committed
+    // before returning the transcript and allowlisted review diagnostics.
     const conversationId = 'conversationId' in view ? view.conversationId : undefined
     const normal = `(u.status='active' OR (c.user_id IS NULL AND c.expires_at>extract(epoch from now())))
       AND (
@@ -62,13 +61,38 @@ export async function adminConversations(actor: Actor, offset: number, view: Adm
           SELECT t.number, t.response_id AS "responseId",
             t.content->>'user' AS question,
             t.content->>'assistant' AS answer, t.content->>'safety_level' AS "safetyLevel",
-            NULL AS debug, NULL AS reasoning,
+            NULLIF(json_strip_nulls(json_build_object(
+              'models', d.debug->'models',
+              'timings', d.debug->'timings',
+              'safety', json_build_object(
+                'decision', d.debug->'safety'->'decision',
+                'level', d.debug->'safety'->'level',
+                'supplied_context_turns', d.debug->'safety'->'supplied_context_turns'
+              ),
+              'route', json_build_object(
+                'capsule_id', d.debug->'route'->'capsule_id',
+                'method', d.debug->'route'->'method',
+                'confidence', d.debug->'route'->'confidence'
+              ),
+              'ground', json_build_object(
+                'loaded', d.debug->'ground'->'loaded',
+                'selected_branch_numbers', d.debug->'ground'->'selected_branch_numbers'
+              ),
+              'output_guard', json_build_object(
+                'status', d.debug->'output_guard'->'status',
+                'delivery_kind', d.debug->'output_guard'->'delivery_kind',
+                'regenerated', d.debug->'output_guard'->'regenerated'
+              ),
+              'diagnostics', d.debug->'diagnostics',
+              'error', d.debug->'error'
+            ))::jsonb, '{"safety":{},"route":{},"ground":{},"output_guard":{}}'::jsonb) AS debug,
             json_build_object(
               'started_at', t.content->'request_context'->'started_at',
               'completed_at', t.content->'request_context'->'completed_at'
             ) AS "requestContext",
             f.score, f.comment, f.updated_at AS "reviewedAt"
           FROM account_turns t JOIN account_conversations c ON c.id=t.conversation_id
+          CROSS JOIN LATERAL (SELECT t.content->'debug' AS debug) d
           LEFT JOIN app_users u ON u.id=c.user_id
           LEFT JOIN xiaoan_answer_feedback f ON f.response_id=t.response_id
           WHERE c.id=$1 AND ${visible} AND ${turnVisible}
