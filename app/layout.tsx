@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import { getLocaleOnServer } from '@/i18n/server'
 
 import './styles/globals.css'
+import './styles/account-menu.css'
 import './styles/markdown.scss'
 import QuickExit from '@/app/components/quick-exit'
 

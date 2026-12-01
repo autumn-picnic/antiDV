@@ -24,9 +24,9 @@ import '@/app/styles/figma-chat.css'
 import '@/app/styles/chat-redesign.css'
 import '@/app/styles/chat-approved-layout.css'
 
-export interface IMainProps { params?: unknown }
+export interface IMainProps { params?: unknown, initialSettings?: 'memory' | 'privacy' }
 
-const Main: FC<IMainProps> = () => {
+const Main: FC<IMainProps> = ({ initialSettings }) => {
   const { user, isLoaded, isSignedIn } = useUser()
   const automaticDebug = Boolean(isSignedIn && isFeedbackAdminEmail(user?.primaryEmailAddress?.emailAddress, user?.primaryEmailAddress?.verification?.status === 'verified'))
   const guestPrompt = useGuestLoginPrompt(Boolean(isSignedIn))
@@ -78,7 +78,10 @@ const Main: FC<IMainProps> = () => {
     }
   }, [operation, failure?.fallback])
 
-  useEffect(() => { setPrivacyOpen(false); setMemoryOpen(false) }, [isSignedIn])
+  useEffect(() => {
+    setPrivacyOpen(isLoaded && initialSettings === 'privacy')
+    setMemoryOpen(Boolean(isSignedIn) && initialSettings === 'memory')
+  }, [initialSettings, isLoaded, isSignedIn])
 
   const openPrivacy = async () => {
     if (busy || !isLoaded || failure?.needsRecovery) { return }

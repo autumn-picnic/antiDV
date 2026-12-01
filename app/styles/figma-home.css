@@ -21,13 +21,49 @@
 }
 
 .home-header {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 160px;
   min-height: 64px;
   padding: 12px max(32px, calc((100% - 1184px) / 2));
-  padding-right: 152px;
+  padding-right: 240px;
   background: var(--header-paper);
+}
+
+.home-account-controls {
+  position: absolute;
+  top: 12px;
+  right: 144px;
+  z-index: 60;
+}
+
+.home-account-controls .chat-account-menu {
+  position: relative;
+  top: auto;
+  right: auto;
+}
+
+.home-account-controls .chat-account-menu > summary {
+  gap: 8px;
+  width: auto;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 10px;
+  color: #65594f;
+  background: transparent;
+  font-size: 14px;
+}
+
+.home-account-controls .chat-account-menu > summary:hover,
+.home-account-controls .chat-account-menu[open] > summary {
+  background: #fff1e5;
+}
+
+.home-account-controls .chat-account-popover {
+  top: 100%;
+  right: -128px;
+  width: min(280px, calc(100vw - 32px));
 }
 
 .home-brand img {
@@ -561,7 +597,7 @@
   .home-header {
     gap: 24px;
     flex-wrap: wrap;
-    padding: 12px 120px 12px 24px;
+    padding: 12px 240px 12px 24px;
   }
 
   .home-nav {
@@ -1282,4 +1318,10 @@
     gap: 16px;
     margin-top: 32px;
   }
+}
+
+.home-account-controls .chat-account-menu > summary > svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
 }
