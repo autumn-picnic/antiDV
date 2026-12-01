@@ -23,11 +23,11 @@ const Header: FC<IHeaderProps> = ({ accountControls, title, isSidebarOpen, isRes
       <button type="button" aria-expanded={Boolean(isSidebarOpen)} aria-controls={isSidebarOpen ? 'chat-history-drawer' : undefined} onClick={onShowSideBar}>
         <ClockIcon aria-hidden="true" /><span>历史对话</span><ChevronDownIcon className="chat-toolbar-chevron" aria-hidden="true" />
       </button>
+      <button type="button" onClick={onCreateNewChat}><PencilSquareIcon aria-hidden="true" /><span>新建对话</span></button>
       {hasSetInputs && <button type="button" aria-expanded={Boolean(isResourceOpen)} aria-controls={isResourceOpen ? 'chat-resources-drawer' : undefined} onClick={onShowResourcePanel}>
         <BookOpenIcon aria-hidden="true" /><span>支持资源</span><ChevronDownIcon className="chat-toolbar-chevron" aria-hidden="true" />
       </button>}
       {accountControls}
-      <button type="button" onClick={onCreateNewChat}><PencilSquareIcon aria-hidden="true" /><span>新建对话</span></button>
     </nav>
   </header>
 )
