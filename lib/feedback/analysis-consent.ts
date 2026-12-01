@@ -48,7 +48,7 @@ export async function completeAnalysisConsent(actor: Actor, token: string) {
       if (saved.rows.length && intent.guest_conversation_id) {
         await client.query(`
           INSERT INTO xiaoan_conversation_analysis_consent(conversation_id, clerk_user_id, granted, version, decided_at)
-          SELECT c.id, $2, $3, $4, $5 FROM account_conversations c
+          SELECT c.id, $2::varchar, $3, $4, $5 FROM account_conversations c
           LEFT JOIN app_users u ON u.id=c.user_id
           WHERE c.id=$1 AND ((c.user_id IS NULL AND c.expires_at>extract(epoch from now()))
             OR (u.clerk_user_id=$2 AND u.status='active'))
