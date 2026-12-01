@@ -60,12 +60,6 @@
   background: #fff1e5;
 }
 
-.home-account-controls .chat-account-menu > summary > svg {
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
-}
-
 .home-account-controls .chat-account-popover {
   top: 100%;
   right: -128px;
@@ -1324,4 +1318,10 @@
     gap: 16px;
     margin-top: 32px;
   }
+}
+
+.home-account-controls .chat-account-menu > summary > svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
 }
