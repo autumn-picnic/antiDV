@@ -41,7 +41,7 @@ function load(file) {
     if (name.startsWith('.')) return load(path.relative(path.resolve(__dirname, '..'), path.resolve(path.dirname(filename), `${name}.ts`)))
     return original(name)
   }
-  mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, filename)
+  mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } }).outputText, filename)
   return mod.exports
 }
 const { POST } = load('app/v1/analysis-consent/route.ts')
@@ -58,7 +58,9 @@ test('checked and unchecked choices both produce a server-held intent before log
     calls = []
     const response = await POST(request({ ...prepare, granted }, 'xiaoan_guest=private-guest-token'))
     assert.equal(response.status, 200)
-    const cookie = response.headers.getSetCookie()[0]
+    const [cookie, marker] = response.headers.getSetCookie()
+    assert.match(marker, /^xiaoan_analysis_pending=1;.*Path=\/;.*Max-Age=3600/)
+    assert.doesNotMatch(marker, /HttpOnly/i)
     assert.match(cookie, /xiaoan_analysis_intent=[a-f0-9]{64};/)
     assert.match(cookie, /HttpOnly/i); assert.match(cookie, /Path=\/v1/); assert.match(cookie, /SameSite=lax/i)
     const rawToken = cookie.split(';')[0].split('=')[1]
@@ -110,7 +112,8 @@ test('login completion atomically binds the choice and only the selected guest c
   assert.equal(guest.values[0], 'guest-c1')
   assert.match(guest.sql, /u.clerk_user_id=\$2 AND u.status='active'/)
   assert.equal(calls.at(-1).sql, 'COMMIT')
-  assert.match(response.headers.getSetCookie()[0], /Max-Age=0/)
+  for (const cookie of response.headers.getSetCookie()) assert.match(cookie, /Max-Age=0/)
+  assert.match(response.headers.getSetCookie()[1], /^xiaoan_analysis_pending=;/)
 })
 test('unchecked choice is persisted as false, never inferred from successful registration', async () => {
   intent.granted = false
@@ -118,9 +121,10 @@ test('unchecked choice is persisted as false, never inferred from successful reg
   assert.equal(calls.find(q => q.sql.includes('INSERT INTO xiaoan_analysis_consent(')).values[1], false)
   assert.equal(calls.find(q => q.sql.includes('INSERT INTO xiaoan_conversation_analysis_consent')).values[2], false)
 })
-test('absent intent allows login without granting analysis access or querying DB', async () => {
-  actor = account
-  assert.equal((await POST(request({ action: 'complete' }))).status, 200)
+test('a pending marker alone skips authentication and grants no analysis access', async () => {
+  const response = await POST(request({ action: 'complete' }, 'xiaoan_analysis_pending=1'))
+  assert.equal(response.status, 200)
+  assert.match(response.headers.getSetCookie()[1], /Max-Age=0/)
   assert.equal(calls.length, 0)
 })
 test('expired or unknown intent cannot grant access', async () => {
@@ -151,4 +155,27 @@ test('DB failure rolls back both grants, keeps the intent for retry and hides in
   assert.equal(calls.at(-1).sql, 'ROLLBACK')
   assert.equal(response.headers.getSetCookie().length, 0)
   assert(!JSON.stringify(await response.json()).includes('secret'))
+})
+
+test('the browser sends completion only while the pending marker is present', async () => {
+  const service = load('service/analysis-consent.ts')
+  const originalFetch = global.fetch
+  const originalDocument = global.document
+  const requests = []
+  global.fetch = async (url, options) => {
+    requests.push([url, JSON.parse(options.body)])
+    return { ok: true }
+  }
+  try {
+    global.document = { cookie: '' }
+    await service.completeAnalysisConsent()
+    assert.deepEqual(requests, [])
+    global.document.cookie = 'xiaoan_analysis_pending=1'
+    await service.completeAnalysisConsent()
+    assert.deepEqual(requests, [['/v1/analysis-consent', { action: 'complete' }]])
+  } finally {
+    global.fetch = originalFetch
+    if (originalDocument === undefined) delete global.document
+    else global.document = originalDocument
+  }
 })

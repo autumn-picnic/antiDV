@@ -3,10 +3,12 @@ import type { NextRequest } from 'next/server'
 import { optionalActor, requireActor } from '@/lib/auth/server'
 import { AccessError, accessResponse, assertSameOrigin } from '@/lib/auth/policy'
 import { analysisConsentStatus, completeAnalysisConsent, prepareAnalysisConsent, withdrawAnalysisConsent } from '@/lib/feedback/analysis-consent'
-import { ANALYSIS_CONSENT_COOKIE, ANALYSIS_CONSENT_MAX_AGE, ANALYSIS_CONSENT_VERSION } from '@/lib/privacy/analysis-consent'
+import { ANALYSIS_CONSENT_COOKIE, ANALYSIS_CONSENT_MAX_AGE, ANALYSIS_CONSENT_PENDING_COOKIE, ANALYSIS_CONSENT_VERSION } from '@/lib/privacy/analysis-consent'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+
+const pendingCookieOptions = { secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/' } as const
 
 export async function GET() {
   try {
@@ -28,11 +30,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(await withdrawAnalysisConsent(await requireActor()), { headers: { 'Cache-Control': 'no-store' } })
     }
     if (payload.action === 'complete' && Object.keys(payload).length === 1) {
-      const actor = await requireActor()
       const token = request.cookies.get(ANALYSIS_CONSENT_COOKIE)?.value
-      if (token) { await completeAnalysisConsent(actor, token) }
+      if (token) { await completeAnalysisConsent(await requireActor(), token) }
       const response = NextResponse.json({ saved: true }, { headers: { 'Cache-Control': 'no-store' } })
       response.cookies.set(ANALYSIS_CONSENT_COOKIE, '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/v1', maxAge: 0 })
+      response.cookies.set(ANALYSIS_CONSENT_PENDING_COOKIE, '', { ...pendingCookieOptions, maxAge: 0 })
       return response
     }
     if (payload.action !== 'prepare' || typeof payload.granted !== 'boolean'
@@ -45,6 +47,7 @@ export async function POST(request: NextRequest) {
     const token = await prepareAnalysisConsent(payload.granted, payload.conversationId, request.cookies.get('xiaoan_guest')?.value)
     const response = NextResponse.json({ saved: true }, { headers: { 'Cache-Control': 'no-store' } })
     response.cookies.set(ANALYSIS_CONSENT_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/v1', maxAge: ANALYSIS_CONSENT_MAX_AGE })
+    response.cookies.set(ANALYSIS_CONSENT_PENDING_COOKIE, '1', { ...pendingCookieOptions, maxAge: ANALYSIS_CONSENT_MAX_AGE })
     return response
   }
   catch (error) { return accessResponse(error) }

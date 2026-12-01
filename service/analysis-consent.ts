@@ -1,4 +1,5 @@
-import { ANALYSIS_CONSENT_VERSION } from '@/lib/privacy/analysis-consent'
+import Cookies from 'js-cookie'
+import { ANALYSIS_CONSENT_PENDING_COOKIE, ANALYSIS_CONSENT_VERSION } from '@/lib/privacy/analysis-consent'
 
 async function send(payload: object) {
   const response = await fetch('/v1/analysis-consent', {
@@ -14,7 +15,11 @@ export const prepareAnalysisConsent = (granted: boolean, conversationId: string)
   action: 'prepare', granted, version: ANALYSIS_CONSENT_VERSION,
   conversationId: conversationId === '-1' ? null : conversationId,
 })
-export const completeAnalysisConsent = () => send({ action: 'complete' })
+export async function completeAnalysisConsent() {
+  if (Cookies.get(ANALYSIS_CONSENT_PENDING_COOKIE) === '1') {
+    await send({ action: 'complete' })
+  }
+}
 
 interface AnalysisConsent {
   granted: boolean
