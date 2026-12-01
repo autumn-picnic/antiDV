@@ -59,6 +59,20 @@ export async function collectSelectedFeedbackExport(
   return tables
 }
 
+export async function collectSelectedUserFeedbackExport(
+  userIds: (string | null)[], signal: AbortSignal,
+  progress: (message: string) => void, load: PageLoader = loadExportPage,
+): Promise<ExportTable[]> {
+  const conversations = new Map<string, ExportConversation>()
+  for (const [index, userId] of userIds.entries()) {
+    progress(`正在读取第 ${index + 1} / ${userIds.length} 个所选用户的会话…`)
+    const items = await collect<ExportConversation>(`/api/feedback?userId=${encodeURIComponent(userId ?? '')}`, signal, load)
+    for (const item of items) { conversations.set(item.id, item) }
+  }
+  if (!conversations.size) { throw new Error('所选用户当前没有可导出的会话，请刷新后重试') }
+  return collectSelectedFeedbackExport([...conversations.values()], signal, progress, load)
+}
+
 export async function collectFeedbackExport(
   section: 'chat' | 'contact', signal: AbortSignal,
   progress: (message: string) => void, load: PageLoader = loadExportPage,
