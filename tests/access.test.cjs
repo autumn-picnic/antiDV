@@ -407,6 +407,10 @@ test('all admin listing, grouping, detail and export paths require explicit anal
     const sql = queryCalls[1].sql
     assert.match(sql, /ac.clerk_user_id=u.clerk_user_id AND ac.granted=true/)
     assert.match(sql, /c.created_at>=extract\(epoch from ac.decided_at\)/)
+    assert.match(sql, /accepted.consumed_at=granted.created_at AND accepted.granted/)
+    assert.match(sql, /c.created_at>=extract\(epoch from accepted.created_at\)/)
+    assert.match(sql, /withdrawn.action='withdraw' AND withdrawn.id>granted.id/)
+    assert.match(sql, /NOT declined.granted/)
     assert.match(sql, /cc.conversation_id=c.id AND cc.granted=true AND ac.granted=true/)
     assert.match(sql, /c.user_id IS NULL OR u.clerk_user_id=cc.clerk_user_id/)
     assert.match(sql, /c.created_at<1795540356/)

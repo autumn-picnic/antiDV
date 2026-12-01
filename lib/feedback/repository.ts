@@ -38,11 +38,33 @@ export async function adminConversations(actor: Actor, offset: number, view: Adm
     // Analysis consent applies to every view. The read audit is committed
     // before returning the transcript and allowlisted review diagnostics.
     const conversationId = 'conversationId' in view ? view.conversationId : undefined
+    // A grant event and its consumed intent share the completion transaction's timestamp.
+    // The intent retains the decision time even after a later grant replaces ac.decided_at.
+    const grantedDuringCurrentPeriod = `(c.created_at>=extract(epoch from ac.decided_at) OR EXISTS (
+      SELECT 1 FROM xiaoan_analysis_consent_events granted
+      JOIN xiaoan_analysis_intents accepted ON accepted.consumed_by=granted.clerk_user_id
+        AND accepted.consumed_at=granted.created_at AND accepted.granted
+      WHERE granted.clerk_user_id=ac.clerk_user_id AND granted.action='grant'
+        AND c.created_at>=extract(epoch from accepted.created_at)
+        AND NOT EXISTS (SELECT 1 FROM xiaoan_analysis_consent_events withdrawn
+          WHERE withdrawn.clerk_user_id=granted.clerk_user_id
+            AND withdrawn.action='withdraw' AND withdrawn.id>granted.id)
+        AND NOT EXISTS (SELECT 1 FROM xiaoan_analysis_intents declined
+          WHERE declined.consumed_by=granted.clerk_user_id AND NOT declined.granted
+            AND declined.created_at>=accepted.created_at
+            AND declined.created_at<=ac.decided_at
+            AND NOT EXISTS (SELECT 1 FROM xiaoan_analysis_intents newer
+              JOIN xiaoan_analysis_consent_events saved ON saved.clerk_user_id=newer.consumed_by
+                AND saved.created_at=newer.consumed_at AND saved.action='grant'
+              WHERE newer.consumed_by=declined.consumed_by AND newer.granted
+                AND newer.created_at>declined.created_at
+                AND newer.consumed_at<declined.consumed_at))
+    ))`
     const normal = `(u.status='active' OR (c.user_id IS NULL AND c.expires_at>extract(epoch from now())))
       AND (
         EXISTS (SELECT 1 FROM xiaoan_analysis_consent ac
           WHERE ac.clerk_user_id=u.clerk_user_id AND ac.granted=true
-            AND c.created_at>=extract(epoch from ac.decided_at))
+            AND ${grantedDuringCurrentPeriod})
         OR EXISTS (SELECT 1 FROM xiaoan_conversation_analysis_consent cc
           JOIN xiaoan_analysis_consent ac ON ac.clerk_user_id=cc.clerk_user_id
           WHERE cc.conversation_id=c.id AND cc.granted=true AND ac.granted=true
