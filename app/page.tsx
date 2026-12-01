@@ -9,6 +9,7 @@ import { brandAssets } from '@/config/brand-assets'
 import './styles/figma-home.css'
 import AppIcon from '@/app/components/base/app-icon'
 import HomeIntro from '@/app/components/home-carousel'
+import HomeAccountControls from '@/app/components/account/home-account-controls'
 
 export const metadata: Metadata = {
   title: {
@@ -96,6 +97,7 @@ const LandingPage: FC = () => {
           <a href="#welcome">小安是谁</a>
           <a href="#message">有话要说</a>
         </nav>
+        <HomeAccountControls />
       </header>
       <HomeIntro />
 

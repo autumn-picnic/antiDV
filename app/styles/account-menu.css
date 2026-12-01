@@ -1,0 +1,55 @@
+.chat-account-menu > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid #d5c9bf;
+  border-radius: 50%;
+  color: #655649;
+  background: #fbf9f7;
+}
+
+.chat-account-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.chat-account-menu img {
+  border-radius: 50%;
+}
+
+.chat-account-popover {
+  position: absolute;
+  right: 0;
+  top: 52px;
+  width: min(260px, calc(100vw - 32px));
+  max-height: 65dvh;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid #e6ddd5;
+  border-radius: 16px;
+  background: #fffdfb;
+  box-shadow: 0 4px 16px #4c494710;
+  font-size: 13px;
+}
+
+.chat-account-popover p {
+  margin: 0 0 8px;
+  color: #655649;
+}
+
+.chat-account-popover :is(a, button) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+  border-radius: 8px;
+}
+
+.chat-account-popover :is(a, button):hover {
+  background: #f5e6d3;
+}
