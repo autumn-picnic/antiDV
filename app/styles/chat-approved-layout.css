@@ -27,7 +27,7 @@
 .chat-surface-welcome .chat-composer-dock { position: static; margin-top: auto; padding: 16px 0 0; background: transparent; }
 .chat-composer-inner { max-width: 740px; margin: 0 auto; width: 100%; }
 .chat-starters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; width: 100%; max-width: 800px; margin: 0 auto; }
-.chat-starters button { min-height: 52px; padding: 12px 16px; background: #fff; border: 1px solid #e6ddd5; border-radius: 18px; font-size: 14px; line-height: 1.6; text-align: left; color: #4c4947; overflow-wrap: anywhere; }
+.chat-starters button { min-height: 44px; padding: 4px 16px; background: #fff; border: 1px solid #e6ddd5; border-radius: 18px; font-size: 14px; line-height: 1.6; text-align: left; color: #4c4947; overflow-wrap: anywhere; }
 .chat-starters button:hover { background: #fff8f2; }
 .chat-composer { min-height: 66px; border-radius: 22px; border: 1px solid #d5c2b2; background: #fff; }
 .chat-composer:focus-within { outline: 2px solid #b99c87; outline-offset: 2px; }
@@ -86,12 +86,12 @@
   .chat-welcome h2 { font-size: clamp(20px, 5.4vw, 26px); margin-bottom: 14px; }
   .chat-welcome p { font-size: 15px; }
   .chat-starters { gap: 8px; }
-  .chat-starters button { padding: 10px 12px; font-size: 13px; min-height: 58px; border-radius: 16px; }
+  .chat-starters button { padding-inline: 12px; font-size: 13px; border-radius: 16px; }
   .chat-composer-dock { padding-left: 12px; padding-right: 12px; }
   .chat-composer textarea { padding-left: 8px; font-size: 16px; }
   .chat-question-bubble { padding: 12px 16px; }
   .chat-answer-bubble { padding: 14px 16px; }
-  .chat-toolbar .chat-account-menu > div { right: -60px; max-width: calc(100vw - 24px); }
+  .chat-toolbar .chat-account-menu > div { max-width: calc(100vw - 24px); }
 }
 @media (max-height: 700px) { .chat-welcome > .chat-welcome-avatar { width: 88px !important; height: 88px !important; margin-bottom: 12px; } .chat-welcome { padding-top: 8px; padding-bottom: 16px; } }
 
@@ -105,12 +105,12 @@
 .figma-chat-shell .chat-welcome > .chat-welcome-avatar { width: 200px !important; height: 180px !important; border-radius: 0; background-size: contain; margin-bottom: 18px; }
 .figma-chat-shell .chat-welcome h2 { margin: 0 0 16px; font-size: 28px; font-weight: 700; }
 .figma-chat-shell .chat-starters { max-height: none; overflow: visible; padding: 0; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; margin: 0 auto; gap: 10px 12px; }
-.figma-chat-shell .chat-starters button { min-height: 52px; padding: 12px 16px; font-size: 14px; background: #fff; border: 1px solid #e6ddd5; border-radius: 18px; text-align: left; }
-.figma-chat-shell .chat-composer-slot { padding: 12px 24px; }
+.figma-chat-shell .chat-starters button { min-height: 44px; padding: 4px 16px; font-size: 14px; background: #fff; border: 1px solid #e6ddd5; border-radius: 18px; text-align: left; }
+.figma-chat-shell .chat-composer-slot { padding: 12px 24px max(4px, env(safe-area-inset-bottom)); }
 .figma-chat-shell .chat-composer-dock { position: static; padding: 0; }
-.figma-chat-shell .chat-composer-footer { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 4px; }
+.figma-chat-shell .chat-composer-footer { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 2px; }
 .figma-chat-shell .chat-composer-footer .chat-disclaimer { min-width: 0; margin: 0 auto 0 0; text-align: left; overflow-wrap: anywhere; }
-.chat-composer-footer > button { flex-shrink: 0; min-height: 44px; padding-inline: 0; color: #65594f; font-size: 12px; text-decoration: underline; }
+.chat-composer-footer > button { flex-shrink: 0; min-height: 28px; padding-inline: 0; color: #65594f; font-size: 12px; text-decoration: underline; }
 .figma-chat-shell .chat-send span { background: linear-gradient(110deg,#ffd7b4,#ff994e); }
 .figma-chat-shell .chat-answer-bubble { border: 1px solid #e6ddd5 !important; background: #fff !important; border-radius: 4px 22px 22px 22px; padding: 18px !important; }
 .figma-chat-shell .chat-question-bubble { background: #ffe8d5 !important; }
@@ -122,9 +122,8 @@
   .figma-chat-shell .chat-welcome > .chat-welcome-avatar { width: 160px !important; height: 140px !important; }
   .figma-chat-shell .chat-welcome h2 { font-size: clamp(20px,5.4vw,26px); }
   .figma-chat-shell .chat-starters { gap: 8px; }
-  .figma-chat-shell .chat-starters button { font-size: 13px; padding: 10px 12px; min-height: 58px; }
+  .figma-chat-shell .chat-starters button { font-size: 13px; padding-inline: 12px; }
   .figma-chat-shell .chat-composer textarea { font-size: 16px; }
-  .figma-chat-shell .chat-composer-slot { padding: 8px 16px 12px; }
-  .figma-chat-shell .chat-account-popover { right: -50px; }
+  .figma-chat-shell .chat-composer-slot { padding: 8px 16px max(4px, env(safe-area-inset-bottom)); }
 }
 @media (max-height:700px) { .figma-chat-shell .chat-welcome > .chat-welcome-avatar { width: 110px !important; height: 100px !important; } }
