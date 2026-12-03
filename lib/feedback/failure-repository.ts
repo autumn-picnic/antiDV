@@ -35,7 +35,8 @@ export async function listFailures(actor: Actor, offset: number) {
       FROM xiaoan_chat_failures f
       LEFT JOIN account_conversations c ON c.id=f.conversation_id
       LEFT JOIN app_users u ON u.id=c.user_id
-      WHERE EXISTS (
+      WHERE (f.created_at>=to_timestamp(1795536000) AND (c.user_id IS NULL OR u.status='active'))
+      OR EXISTS (
         SELECT 1 FROM xiaoan_analysis_consent ac JOIN app_users owner ON owner.clerk_user_id=ac.clerk_user_id
         WHERE ac.clerk_user_id=f.clerk_user_id AND ac.granted=true AND owner.status='active'
           AND f.created_at>=ac.decided_at
