@@ -446,12 +446,13 @@ test('guest reads fail closed on invalid credential, mismatched response and bac
   assert.deepEqual(queryCalls[0].values, ['c1', 'guest:c1'])
 })
 
-test('all admin listing, grouping, detail and export paths require explicit analysis consent', async () => {
+test('all admin views include beta turns and apply historical eligibility rules', async () => {
   user.publicMetadata.role = 'admin'
   for (const query of ['', '?view=users', '?userId=user_alice', '?userId=', '?conversationId=c1&offset=50']) {
     queryCalls = []
     assert.equal((await feedback.GET(req(`/api/feedback${query}`))).status, 200)
     const sql = queryCalls[1].sql
+    assert.match(sql, /r.completed_at>=1795536000/)
     assert.match(sql, /ac.clerk_user_id=u.clerk_user_id AND ac.granted=true/)
     assert.match(sql, /c.created_at>=extract\(epoch from ac.decided_at\)/)
     assert.match(sql, /accepted.consumed_at=granted.created_at AND accepted.granted/)
@@ -465,7 +466,7 @@ test('all admin listing, grouping, detail and export paths require explicit anal
   }
 })
 
-test('failure analysis also requires explicit consent and excludes unmasked question/reason', async () => {
+test('failure analysis includes beta failures and excludes unmasked question/reason', async () => {
   user.publicMetadata.role = 'admin'
   const response = await failures.GET(req('/api/feedback/failures'))
   assert.equal(response.status, 200)
@@ -473,6 +474,7 @@ test('failure analysis also requires explicit consent and excludes unmasked ques
   assert.match(sql, /ac.clerk_user_id=f.clerk_user_id AND ac.granted=true/)
   assert.match(sql, /cc.conversation_id=c.id AND cc.granted=true AND ac.granted=true/)
   assert.match(sql, /f.created_at>=ac.decided_at/)
+  assert.match(sql, /f.created_at>=to_timestamp\(1795536000\)/)
   assert.match(sql, /f.created_at<to_timestamp\(1795540356\)/)
   assert.match(sql, /h.failure_id=f.id/)
   assert.doesNotMatch(sql, /f.question|f.reason|reason AS comment/)

@@ -12,6 +12,8 @@ GRANT DELETE ON public.xiaoan_contact_feedback, public.xiaoan_chat_failures, pub
   public.xiaoan_speech_admin_access TO xiaoan_feedback_cleanup;
 GRANT SELECT (id, expires_at) ON public.xiaoan_contact_feedback, public.xiaoan_chat_failures,
   public.xiaoan_speech_recordings TO xiaoan_feedback_cleanup;
+GRANT SELECT ("createdAt") ON public.xiaoan_contact_feedback TO xiaoan_feedback_cleanup;
+GRANT SELECT (created_at) ON public.xiaoan_chat_failures, public.xiaoan_speech_recordings TO xiaoan_feedback_cleanup;
 GRANT SELECT (id, accessed_at) ON public.xiaoan_admin_access, public.xiaoan_contact_admin_access,
   public.xiaoan_failure_admin_access, public.xiaoan_speech_admin_access TO xiaoan_feedback_cleanup;
 -- SELECT FOR UPDATE requires UPDATE on at least one column of each target.

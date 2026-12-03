@@ -35,8 +35,7 @@ export async function adminConversations(actor: Actor, offset: number, view: Adm
   const client = await feedbackDatabase().connect()
   try {
     await client.query('BEGIN')
-    // Analysis consent applies to every view. The read audit is committed
-    // before returning the transcript and allowlisted review diagnostics.
+    // The audit is committed before returning transcripts and review diagnostics.
     const conversationId = 'conversationId' in view ? view.conversationId : undefined
     // A grant event and its consumed intent share the completion transaction's timestamp.
     // The intent retains the decision time even after a later grant replaces ac.decided_at.
@@ -73,8 +72,13 @@ export async function adminConversations(actor: Actor, offset: number, view: Adm
     // Frozen inventory of internal tests, never a grant for future conversations.
     const historical = `EXISTS (SELECT 1 FROM xiaoan_prelaunch_feedback h
       WHERE h.conversation_id=c.id AND c.created_at<1795540356)`
-    const visible = `((${normal}) OR ${historical})`
-    const turnVisible = `((${normal}) OR EXISTS (
+    // 2026-11-25 00:00:00 Asia/Hong_Kong, evaluated per turn for existing conversations.
+    const betaOwner = `(c.user_id IS NULL OR u.status='active')`
+    const betaTurn = `EXISTS (SELECT 1 FROM conversation_turn_retention r
+      WHERE r.response_id=t.response_id AND r.completed_at>=1795536000)`
+    const visible = `((${normal}) OR ${historical} OR (${betaOwner} AND EXISTS (
+      SELECT 1 FROM account_turns t WHERE t.conversation_id=c.id AND ${betaTurn})))`
+    const turnVisible = `((${normal}) OR (${betaOwner} AND ${betaTurn}) OR EXISTS (
       SELECT 1 FROM xiaoan_prelaunch_feedback h WHERE h.conversation_id=c.id
         AND c.created_at<1795540356 AND t.number<=h.max_turn_number))`
     let result
