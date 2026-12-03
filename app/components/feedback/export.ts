@@ -32,19 +32,75 @@ async function collect<T>(path: string, signal: AbortSignal, load: PageLoader): 
   }
 }
 
-function withTurnDebug(table: ExportTable, row: ExportRow, debug: ExportTurn['debug']): ExportRow {
-  if (debug == null) { return row }
-  // Count code points to stay within Excel's UTF-16 cell limit without splitting a surrogate pair.
-  const chunks = JSON.stringify(debug).match(/[\s\S]{1,16000}/gu) ?? []
-  for (const [index, chunk] of chunks.entries()) {
-    const header = index === 0 ? 'Debug' : `Debug (${index + 1})`
-    if (!table.headers.includes(header)) {
-      table.headers.push(header)
-      table.widths.push(60)
-    }
-    row[header] = chunk
+const excelCellTextLimit = 32767
+
+const debugSummaryHeaders = ['交付结果', '异常阶段', '错误码或原因', '审核尝试次数', '最终审核裁决', 'Safety 等级', '路由 Capsule', '总耗时（ms）', '请求 ID']
+const debugSummaryWidths = [16, 26, 38, 16, 18, 20, 24, 17, 38]
+
+function debugDetailTable(): ExportTable {
+  return { name: 'Debug 明细', headers: ['会话ID', '轮次', '回答ID', 'JSON 路径', '分段', '值'], widths: [38, 10, 38, 65, 10, 100], rows: [] }
+}
+
+function debugRecord(value: unknown): Record<string, unknown> | undefined {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    return value as Record<string, unknown>
   }
-  return row
+}
+
+function summaryText(value: unknown): string | null {
+  return typeof value === 'string' && value && value.length <= excelCellTextLimit ? value : null
+}
+
+function debugSummary(debug: ExportTurn['debug']): ExportRow {
+  const diagnostics = debugRecord(debug?.diagnostics)
+  const error = debugRecord(debug?.error)
+  const guard = debugRecord(debug?.output_guard)
+  const attempts = Array.isArray(guard?.attempts) ? guard.attempts : undefined
+  const lastAttempt = debugRecord(attempts?.at(-1))
+  const total = debugRecord(debug?.timings)?.total_ms ?? diagnostics?.elapsed_ms
+  return {
+    交付结果: summaryText(guard?.delivery_kind) ?? (error ? 'error' : null),
+    异常阶段: summaryText(diagnostics?.stage) ?? summaryText(error?.stage),
+    错误码或原因: summaryText(diagnostics?.code) ?? summaryText(guard?.fallback_reason) ?? summaryText(error?.code),
+    审核尝试次数: attempts?.length ?? null,
+    最终审核裁决: summaryText(lastAttempt?.verdict) ?? summaryText(lastAttempt?.action)?.toLowerCase() ?? (attempts?.length ? null : summaryText(guard?.status)),
+    'Safety 等级': summaryText(debugRecord(debug?.safety)?.level),
+    '路由 Capsule': summaryText(debugRecord(debug?.route)?.capsule_id),
+    '总耗时（ms）': typeof total === 'number' && Number.isFinite(total) ? total : null,
+    '请求 ID': summaryText(diagnostics?.request_id),
+  }
+}
+
+function writeDebugValue(rows: ExportRow[], identity: ExportRow, path: string, value: unknown) {
+  const json = JSON.stringify(value)
+  if (json.length <= excelCellTextLimit) {
+    rows.push({ ...identity, 'JSON 路径': path, 分段: null, 值: json })
+    return
+  }
+  if (value !== null && typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) {
+      const suffix = Array.isArray(value) ? `[${key}]` : debugPropertyPath(key)
+      writeDebugValue(rows, identity, `${path}${suffix}`, child)
+    }
+    return
+  }
+  // Preserve complete Unicode characters when a scalar needs continuation rows.
+  const chunks = json.match(/[\s\S]{1,16000}/gu) ?? []
+  for (const [index, chunk] of chunks.entries()) {
+    rows.push({ ...identity, 'JSON 路径': path, 分段: index + 1, 值: chunk })
+  }
+}
+
+function debugPropertyPath(key: string) {
+  return /^[a-z_$][\w$]*$/i.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`
+}
+
+function appendTurnDebug(details: ExportTable, conversationId: string, turn: ExportTurn): ExportRow {
+  const identity = { 会话ID: conversationId, 轮次: turn.number, 回答ID: turn.responseId }
+  for (const [key, value] of Object.entries(turn.debug ?? {})) {
+    writeDebugValue(details.rows, identity, `$${debugPropertyPath(key)}`, value)
+  }
+  return debugSummary(turn.debug)
 }
 
 export async function collectSelectedFeedbackExport(
@@ -52,6 +108,7 @@ export async function collectSelectedFeedbackExport(
   progress: (message: string) => void, load: PageLoader = loadExportPage,
 ): Promise<ExportTable[]> {
   const tables: ExportTable[] = []
+  const details = debugDetailTable()
   for (const [index, conversation] of conversations.entries()) {
     progress(`正在读取会话 ${index + 1} / ${conversations.length}…`)
     const turns = await collect<ExportTurn>(`/api/feedback?conversationId=${encodeURIComponent(conversation.id)}`, signal, load)
@@ -63,17 +120,18 @@ export async function collectSelectedFeedbackExport(
     }
     const table: ExportTable = {
       name: `${index + 1} - ${conversation.id.slice(0, 8)}`,
-      headers: ['会话ID', '用户ID', '创建时间', '轮次', '问题', '回答', '评分', '反馈建议', '评价时间', 'Debug'],
-      widths: [38, 36, 28, 10, 60, 90, 10, 60, 28, 60],
+      headers: ['会话ID', '用户ID', '创建时间', '轮次', '问题', '回答', '评分', '反馈建议', '评价时间', '回答ID', ...debugSummaryHeaders],
+      widths: [38, 36, 28, 10, 60, 90, 10, 60, 28, 38, ...debugSummaryWidths],
       rows: [],
     }
-    table.rows = unique.length ? unique.map(turn => withTurnDebug(table, {
+    table.rows = unique.length ? unique.map(turn => ({
       ...metadata, 轮次: turn.number, 问题: turn.question, 回答: turn.answer,
       评分: turn.score, 反馈建议: turn.comment, 评价时间: turn.reviewedAt ?? null,
-    }, turn.debug)) : [metadata]
+      回答ID: turn.responseId, ...appendTurnDebug(details, conversation.id, turn),
+    })) : [metadata]
     tables.push(table)
   }
-  return tables
+  return [...tables, details]
 }
 
 export async function collectSelectedUserFeedbackExport(
@@ -106,10 +164,11 @@ export async function collectFeedbackExport(
   progress('正在读取全部会话列表…')
   const list = await collect<ExportConversation>('/api/feedback', signal, load)
   const conversations = [...new Map(list.map(item => [item.id, item])).values()]
+  const details = debugDetailTable()
   const table: ExportTable = {
     name: '聊天评价',
-    headers: ['会话ID', '用户ID', '轮次', '回答ID', '问题', '回答', '评分', '反馈建议', '评价时间', 'Debug'],
-    widths: [38, 36, 10, 38, 60, 90, 10, 60, 28, 60],
+    headers: ['会话ID', '用户ID', '轮次', '回答ID', '问题', '回答', '评分', '反馈建议', '评价时间', ...debugSummaryHeaders],
+    widths: [38, 36, 10, 38, 60, 90, 10, 60, 28, ...debugSummaryWidths],
     rows: [],
   }
   for (const [index, conversation] of conversations.entries()) {
@@ -117,11 +176,12 @@ export async function collectFeedbackExport(
     const turns = await collect<ExportTurn>(`/api/feedback?conversationId=${encodeURIComponent(conversation.id)}`, signal, load)
     const unique = [...new Map(turns.map(item => [item.responseId, item])).values()]
     if (unique.length < conversation.turnCount) { throw new Error('会话记录在导出期间发生变化，请刷新后重新下载') }
-    table.rows.push(...unique.map(turn => withTurnDebug(table, {
+    table.rows.push(...unique.map(turn => ({
       会话ID: conversation.id, 用户ID: conversation.userId || '游客',
       轮次: turn.number, 回答ID: turn.responseId, 问题: turn.question, 回答: turn.answer,
       评分: turn.score, 反馈建议: turn.comment, 评价时间: turn.reviewedAt || null,
-    }, turn.debug)))
+      ...appendTurnDebug(details, conversation.id, turn),
+    })))
   }
   progress('正在读取全部失败记录…')
   const failures = await collect<ExportFailure>('/api/feedback/failures', signal, load)
@@ -138,6 +198,7 @@ export async function collectFeedbackExport(
       用户输入: item.question, 失败阶段: item.stage === 'create_conversation' ? '建立会话失败' : '生成回答失败',
       错误状态: item.status || null, 错误代码: item.code, '评价（失败原因）': item.comment, 记录时间: item.createdAt, 来源: '浏览器失败报告',
     })) },
+    details,
   ]
 }
 
@@ -148,7 +209,7 @@ export async function downloadFeedbackWorkbook(tables: ExportTable[], section: '
   const workbook = XLSX.utils.book_new()
   for (const table of tables) {
     if (table.rows.length > 1048575) { throw new Error('记录数量超过 Excel 单表上限，请缩小导出范围') }
-    if (table.rows.some(row => Object.values(row).some(value => typeof value === 'string' && value.length > 32767))) {
+    if (table.rows.some(row => Object.values(row).some(value => typeof value === 'string' && value.length > excelCellTextLimit))) {
       throw new Error('记录包含超过 Excel 单格上限的长文本，无法完整导出；请联系维护者处理')
     }
     const sheet = XLSX.utils.json_to_sheet(table.rows, { header: table.headers })

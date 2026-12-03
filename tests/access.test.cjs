@@ -193,6 +193,53 @@ test('admin conversation list filters registered users and guests without droppi
     assert.deepEqual(queryCalls[1].values, [50, userId])
   }
 })
+test('Feedback detail consolidates equivalent Debug fields and preserves conflicting values', async () => {
+  user.publicMetadata.role = 'admin'
+  const boundary = { status: 'ready', boundaries_status: 'ready', needs_status: 'unknown', catalog_mismatches: ['one'] }
+  const duplicate = {
+    resource_boundaries: boundary,
+    memory: { status: 'ready', turn_boundary: { ...boundary } },
+    output_guard: { status: 'allow', passed: true, delivery_kind: 'repaired', attempts: [{ action: 'ALLOW', verdict: 'allow' }] },
+    route: { method: 'jev' },
+    experimental_decision_providers: { router: 'jev', safety: 'llm' },
+  }
+  const legacy = {
+    memory: { turn_boundary: { status: 'ready' } },
+    output_guard: { passed: false, attempts: [{ action: 'BLOCK' }, { execution_status: 'unavailable' }] },
+    experimental_decision_providers: { router: 'legacy' },
+  }
+  const conflict = {
+    resource_boundaries: { status: 'failed', boundaries_status: 'ready' },
+    memory: { turn_boundary: { status: 'other' } },
+    output_guard: { status: 'allow', passed: false, attempts: [{ action: 'ALLOW', verdict: 'block' }] },
+    route: { method: 'jev' },
+    experimental_decision_providers: { router: 'legacy' },
+  }
+  const original = structuredClone([duplicate, legacy, conflict])
+  queryRows = [duplicate, legacy, conflict].map(debug => ({ debug }))
+  const response = await feedback.GET(req('/api/feedback?conversationId=c1'))
+  assert.equal(response.status, 200)
+  const { items } = await response.json()
+  assert.deepEqual(items.map(row => row.debug), [
+    {
+      resource_boundaries: { boundaries_status: 'ready', needs_status: 'unknown', catalog_mismatches: ['one'] },
+      memory: { status: 'ready' },
+      output_guard: { status: 'allow', delivery_kind: 'repaired', attempts: [{ verdict: 'allow' }] },
+      route: { method: 'jev' },
+      experimental_decision_providers: { safety: 'llm' },
+    },
+    {
+      resource_boundaries: { boundaries_status: 'ready' },
+      memory: {},
+      output_guard: { status: 'block', attempts: [{ verdict: 'block' }, { execution_status: 'unavailable' }] },
+      route: { method: 'legacy' },
+      experimental_decision_providers: {},
+    },
+    conflict,
+  ])
+  assert.deepEqual(queryRows.map(row => row.debug), original)
+})
+
 test('analysis detail returns requested Debug groups for authorized conversations', async () => {
   user.publicMetadata.role = 'admin'
   queryRows = [
