@@ -1,5 +1,10 @@
 export interface ExportPage<T> { items: T[], nextOffset: number | null }
 export interface ExportConversation { id: string, userId: string | null, createdAt?: number, turnCount: number, reviewCount: number }
+interface ExportUser { userId: string | null, displayName: string | null, conversationCount: number }
+export type FeedbackExportSelection
+  = { users: ExportUser[] }
+    | { conversations: (ExportConversation & { owner: ExportUser })[] }
+
 export interface ExportTurn { number: number, responseId: string, question: string, answer: string, score: number | null, comment: string | null, reviewedAt?: string | null, debug?: Record<string, unknown> | null }
 export interface ExportContact { id: string, createdAt: string, message: string, name: string | null, phone: string | null, wechat: string | null, email: string | null }
 export interface ExportFailure { id: string, userId: string | null, conversationId: string | null, responseId: string | null, question: string, stage: string, status: number, comment: string, code: string | null, createdAt: string }
@@ -202,8 +207,30 @@ export async function collectFeedbackExport(
   ]
 }
 
+function filenameUser(user: ExportUser) {
+  return (user.displayName?.trim() || user.userId || '游客').replace(/[\\/:*?"<>|]/g, '_')
+}
+
+export function feedbackChatFilename(selection?: FeedbackExportSelection, date = new Date()): string {
+  const prefix = '小安_聊天评价'
+  if (selection && 'users' in selection && selection.users.length === 1) {
+    return `${prefix}_${filenameUser(selection.users[0])}.xlsx`
+  }
+  if (selection && 'conversations' in selection && selection.conversations.length) {
+    const [first] = selection.conversations
+    const username = filenameUser(first.owner)
+    if (selection.conversations.length === 1) { return `${prefix}_${username}_${first.id}.xlsx` }
+    if (selection.conversations.every(conversation => conversation.userId === first.userId)) {
+      if (selection.conversations.length === first.owner.conversationCount) { return `${prefix}_${username}.xlsx` }
+      return `${prefix}_${username}_${first.id}等.xlsx`
+    }
+  }
+  const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+  return `${prefix}_多用户_${day}.xlsx`
+}
+
 /** JSON strings stay string cells, including values beginning with '=' or '+'. */
-export async function downloadFeedbackWorkbook(tables: ExportTable[], section: 'chat' | 'contact', signal: AbortSignal) {
+export async function downloadFeedbackWorkbook(tables: ExportTable[], section: 'chat' | 'contact', signal: AbortSignal, selection?: FeedbackExportSelection) {
   const XLSX = await import('xlsx')
   signal.throwIfAborted()
   const workbook = XLSX.utils.book_new()
@@ -217,6 +244,8 @@ export async function downloadFeedbackWorkbook(tables: ExportTable[], section: '
     sheet['!autofilter'] = { ref: sheet['!ref']! }
     XLSX.utils.book_append_sheet(workbook, sheet, table.name)
   }
-  const time = new Date().toISOString().replace(/[:.]/g, '-')
-  XLSX.writeFile(workbook, `小安_${section === 'chat' ? '聊天评价' : '在线留言'}_${time}.xlsx`, { bookType: 'xlsx', compression: true })
+  const filename = section === 'chat'
+    ? feedbackChatFilename(selection)
+    : `小安_在线留言_${new Date().toISOString().replace(/[:.]/g, '-')}.xlsx`
+  XLSX.writeFile(workbook, filename, { bookType: 'xlsx', compression: true })
 }
