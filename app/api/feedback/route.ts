@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server'
 import { clerkClient } from '@clerk/nextjs/server'
 import { requireActor } from '@/lib/auth/server'
 import { accessResponse } from '@/lib/auth/policy'
+import { consolidateFeedbackDebug } from '@/lib/feedback/debug'
 import { adminConversations } from '@/lib/feedback/repository'
 import { pageOffset, validateId } from '@/lib/feedback/validation'
 
@@ -40,6 +41,10 @@ export async function GET(request: NextRequest) {
         : { userId: userId ? validateId(userId) : userId ?? undefined }
     const data = await adminConversations(actor, pageOffset(params.get('offset')), view)
     const headers = { 'Cache-Control': 'no-store' }
+    if ('conversationId' in view) {
+      const items = data.items.map(turn => ({ ...turn, debug: consolidateFeedbackDebug(turn.debug) }))
+      return Response.json({ ...data, items }, { headers })
+    }
     if (view.users) {
       const groups: { userId: string | null, conversationCount: number }[] = data.items
       const names = await readDisplayNames(groups.flatMap(group => group.userId ? [group.userId] : []))

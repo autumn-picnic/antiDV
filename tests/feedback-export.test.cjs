@@ -54,13 +54,19 @@ test('chat export follows both conversation and turn pagination, keeps unreviewe
   assert.equal(tables[1].rows[1].评分, null)
   assert.equal(tables[1].rows[0].用户ID, '游客')
   await downloadFeedbackWorkbook(tables, 'chat', signal())
-  assert.deepEqual(workbook.SheetNames, ['会话汇总', '聊天评价', '失败记录'])
+  assert.deepEqual(workbook.SheetNames, ['会话汇总', '聊天评价', '失败记录', 'Debug 明细'])
 })
 
-test('all chat download scopes preserve per-turn Debug, including across pages and Excel columns', async () => {
+test('all chat download scopes export Debug by JSON key across pages and preserve long field values', async () => {
   const conversation = { id: 'c1', userId: 'user_alice', turnCount: 3, reviewCount: 0 }
-  const shortDebug = { timings: { total: 120 } }
-  const longDebug = { diagnostics: { details: '中'.repeat(15970) + '🙂'.repeat(40000) } }
+  const shortDebug = { timings: { total_ms: 120 }, route: null, output_guard: { delivery_kind: 'original', status: 'allow' } }
+  const longDebug = {
+    diagnostics: { stage: 'response', code: 'turn_timeout', request_id: 'req_123', elapsed_ms: 240, attempts: [{ text: '中'.repeat(20000) }, { text: '字'.repeat(20000) }] },
+    output_guard: { delivery_kind: 'error', attempts: [{ verdict: 'block' }, { execution_status: 'unavailable' }] },
+    safety: { level: 'normal' },
+    route: { capsule_id: 'example' },
+    memory: { details: '🙂'.repeat(20000) },
+  }
   const first = { number: 1, responseId: 'r1', question: '问题', answer: '回答', score: null, comment: null, debug: shortDebug }
   const readPage = async (url) => {
     if (url.startsWith('/api/feedback/failures?')) { return { items: [], nextOffset: null } }
@@ -77,12 +83,30 @@ test('all chat download scopes preserve per-turn Debug, including across pages a
     await downloadFeedbackWorkbook(await collect(), 'chat', signal())
     const roundtrip = XLSX.read(XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }), { type: 'buffer' })
     const sheet = roundtrip.Sheets['聊天评价'] ?? roundtrip.Sheets['1 - c1']
-    const [headers, shortRow, missingRow, longRow] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null })
-    const debugColumn = headers.indexOf('Debug')
-    assert.deepEqual(headers.slice(debugColumn), ['Debug', 'Debug (2)', 'Debug (3)', 'Debug (4)'])
-    assert.deepEqual(JSON.parse(shortRow[debugColumn]), shortDebug)
-    assert.equal(missingRow[debugColumn], null)
-    assert.deepEqual(JSON.parse(longRow.slice(debugColumn).join('')), longDebug)
+    const [shortRow, missingRow, longRow] = XLSX.utils.sheet_to_json(sheet, { defval: null })
+    assert.equal(shortRow.交付结果, 'original')
+    assert.equal(shortRow.异常阶段, null)
+    assert.equal(shortRow.最终审核裁决, 'allow')
+    assert.equal(missingRow.交付结果, null)
+    assert.equal(longRow.交付结果, 'error')
+    assert.equal(longRow.异常阶段, 'response')
+    assert.equal(longRow.错误码或原因, 'turn_timeout')
+    assert.equal(longRow.审核尝试次数, 2)
+    assert.equal(longRow.最终审核裁决, null)
+    assert.equal(longRow['Safety 等级'], 'normal')
+    assert.equal(longRow['路由 Capsule'], 'example')
+    assert.equal(longRow['总耗时（ms）'], 240)
+    assert.equal(longRow['请求 ID'], 'req_123')
+    assert.equal(longRow.回答ID, 'r3')
+    const details = XLSX.utils.sheet_to_json(roundtrip.Sheets['Debug 明细'], { defval: null })
+    assert.ok(details.every(row => row.会话ID === 'c1' && row.轮次 !== 2))
+    const attemptRows = details.filter(row => row['JSON 路径'].startsWith('$.diagnostics.attempts['))
+    assert.deepEqual(attemptRows.map(row => row['JSON 路径']), ['$.diagnostics.attempts[0]', '$.diagnostics.attempts[1]'])
+    assert.deepEqual(attemptRows.map(row => JSON.parse(row.值)), longDebug.diagnostics.attempts)
+    const fragments = details.filter(row => row['JSON 路径'] === '$.memory.details')
+    assert.deepEqual(fragments.map(row => row.分段), [1, 2])
+    assert.ok(fragments.every(row => row.回答ID === longRow.回答ID))
+    assert.equal(JSON.parse(fragments.map(row => row.值).join('')), longDebug.memory.details)
   }
 })
 
@@ -125,7 +149,7 @@ test('selected export only loads checked conversations and writes one sheet per 
   ])
   await downloadFeedbackWorkbook(tables, 'chat', signal())
   const roundtrip = XLSX.read(XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }), { type: 'buffer' })
-  assert.deepEqual(roundtrip.SheetNames, ['1 - c1', '2 - c2'])
+  assert.deepEqual(roundtrip.SheetNames, ['1 - c1', '2 - c2', 'Debug 明细'])
   assert.equal(roundtrip.Sheets['1 - c1'].D3.v, 2)
   assert.equal(roundtrip.Sheets['1 - c1'].E3.t, 's')
   assert.equal(roundtrip.Sheets['2 - c2'].B2.v, '游客')
