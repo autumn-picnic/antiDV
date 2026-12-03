@@ -6,7 +6,7 @@ import DebugPanel from '@/app/components/chat/debug-panel'
 import type { ChatDebug } from '@/types/chatflow'
 import SpeechRecordings from './speech-recordings'
 import { collectFeedbackExport, collectSelectedFeedbackExport, collectSelectedUserFeedbackExport, downloadFeedbackWorkbook } from './export'
-import type { ExportConversation, ExportFailure } from './export'
+import type { ExportConversation, ExportFailure, FeedbackExportSelection } from './export'
 
 interface RequestContext { started_at?: number, completed_at?: number, ip?: string, country?: string, region?: string, city?: string }
 interface UserGroup { userId: string | null, displayName: string | null, conversationCount: number }
@@ -70,8 +70,8 @@ function Pagination({ offset, nextOffset, onChange }: { offset: number, nextOffs
 export default function FeedbackDashboard() {
   const [group, setGroup] = useState<UserGroup | null>(null)
   const [userOffset, setUserOffset] = useState(0)
-  const [checkedUsers, setCheckedUsers] = useState<Set<string | null>>(() => new Set())
-  const [checked, setChecked] = useState<Map<string, ExportConversation>>(() => new Map())
+  const [checkedUsers, setCheckedUsers] = useState<Map<string | null, UserGroup>>(() => new Map())
+  const [checked, setChecked] = useState<Map<string, ExportConversation & { owner: UserGroup }>>(() => new Map())
   const [selected, setSelected] = useState('')
   const [listOffset, setListOffset] = useState(0)
   const [turnOffset, setTurnOffset] = useState(0)
@@ -88,7 +88,7 @@ export default function FeedbackDashboard() {
   const [exportStatus, setExportStatus] = useState('')
   const exportController = useRef<AbortController | null>(null)
   useEffect(() => () => exportController.current?.abort(), [])
-  async function download(selection?: { conversations: ExportConversation[] } | { userIds: (string | null)[] }) {
+  async function download(selection?: FeedbackExportSelection) {
     if (section === 'speech') { return }
     if (exportController.current) { return }
     const controller = new AbortController()
@@ -98,12 +98,12 @@ export default function FeedbackDashboard() {
     try {
       const tables = !selection
         ? await collectFeedbackExport(section, controller.signal, setExportStatus)
-        : 'userIds' in selection
-          ? await collectSelectedUserFeedbackExport(selection.userIds, controller.signal, setExportStatus)
+        : 'users' in selection
+          ? await collectSelectedUserFeedbackExport(selection.users.map(user => user.userId), controller.signal, setExportStatus)
           : await collectSelectedFeedbackExport(selection.conversations, controller.signal, setExportStatus)
       controller.signal.throwIfAborted()
       setExportStatus('正在生成 Excel…')
-      await downloadFeedbackWorkbook(tables, section, controller.signal)
+      await downloadFeedbackWorkbook(tables, section, controller.signal, selection)
       setExportStatus('Excel 已生成并开始下载')
     }
     catch (error) {
@@ -173,12 +173,12 @@ export default function FeedbackDashboard() {
     {section === 'chat' && <>
     <div className='mb-6 flex flex-wrap items-center gap-3 border-b border-gray-200 pb-4'>
       <div className='flex flex-wrap items-center gap-3'>
-        <button type='button' className={`${button} inline-flex items-center gap-2 bg-white`} disabled={!checkedUsers.size || exporting} onClick={() => void download({ userIds: [...checkedUsers] })}>
+        <button type='button' className={`${button} inline-flex items-center gap-2 bg-white`} disabled={!checkedUsers.size || exporting} onClick={() => void download({ users: [...checkedUsers.values()] })}>
           <ArrowDownTrayIcon aria-hidden='true' className='size-4 shrink-0' />
           下载所选用户的会话 (.xlsx)
         </button>
         <span aria-live='polite' className='text-sm text-gray-600'>已选 {checkedUsers.size} 个用户</span>
-        {checkedUsers.size > 0 && <button type='button' className={button} disabled={exporting} onClick={() => setCheckedUsers(new Set())}>清空用户选择</button>}
+        {checkedUsers.size > 0 && <button type='button' className={button} disabled={exporting} onClick={() => setCheckedUsers(new Map())}>清空用户选择</button>}
       </div>
       <div className='flex flex-wrap items-center gap-3'>
         <button type='button' className={`${button} inline-flex items-center gap-2 bg-white`} disabled={!checked.size || exporting} onClick={() => void download({ conversations: [...checked.values()] })}>
@@ -203,7 +203,7 @@ export default function FeedbackDashboard() {
                 const include = event.currentTarget.checked
                 setChecked((previous) => {
                   const next = new Map(previous)
-                  if (include) { next.set(item.id, item) }
+                  if (include) { next.set(item.id, { ...item, owner: group }) }
                   else { next.delete(item.id) }
                   return next
                 })
@@ -220,8 +220,8 @@ export default function FeedbackDashboard() {
               <input type='checkbox' className='size-4 accent-orange-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' aria-label={item.userId ? `选择用户 ${item.displayName || '注册用户'}（${item.userId}）下载` : '选择游客组下载'} checked={checkedUsers.has(item.userId)} disabled={exporting} onChange={(event) => {
                 const include = event.currentTarget.checked
                 setCheckedUsers((previous) => {
-                  const next = new Set(previous)
-                  if (include) { next.add(item.userId) }
+                  const next = new Map(previous)
+                  if (include) { next.set(item.userId, item) }
                   else { next.delete(item.userId) }
                   return next
                 })

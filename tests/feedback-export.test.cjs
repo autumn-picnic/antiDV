@@ -13,10 +13,29 @@ const originalRequire = mod.require.bind(mod)
 let workbook, downloadName
 mod.require = name => name === 'xlsx' ? { ...XLSX, writeFile: (book, name) => { workbook = book; downloadName = name } } : originalRequire(name)
 mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, filename)
-const { collectFeedbackExport, collectSelectedFeedbackExport, collectSelectedUserFeedbackExport, downloadFeedbackWorkbook, loadExportPage } = mod.exports
+const { collectFeedbackExport, collectSelectedFeedbackExport, collectSelectedUserFeedbackExport, downloadFeedbackWorkbook, feedbackChatFilename, loadExportPage } = mod.exports
 const originalFetch = globalThis.fetch
 afterEach(() => { globalThis.fetch = originalFetch; workbook = null; downloadName = null })
 const signal = () => new AbortController().signal
+
+test('chat download filenames describe the selected users and conversations', async () => {
+  const owner = { userId: 'user_1', displayName: 'fenbi2027', conversationCount: 3 }
+  const guest = { userId: null, displayName: null, conversationCount: 1 }
+  const conversation = (id, account = owner) => ({ id, userId: account.userId, owner: account, turnCount: 0, reviewCount: 0 })
+  const first = conversation('first-id')
+  const second = conversation('second-id')
+  const date = new Date('2026-12-02T16:30:00Z')
+  assert.equal(feedbackChatFilename({ users: [owner] }, date), '小安_聊天评价_fenbi2027.xlsx')
+  assert.equal(feedbackChatFilename({ users: [guest] }, date), '小安_聊天评价_游客.xlsx')
+  assert.equal(feedbackChatFilename({ users: [owner, guest] }, date), '小安_聊天评价_多用户_2026-12-03.xlsx')
+  assert.equal(feedbackChatFilename({ conversations: [first] }, date), '小安_聊天评价_fenbi2027_first-id.xlsx')
+  assert.equal(feedbackChatFilename({ conversations: [first, second] }, date), '小安_聊天评价_fenbi2027_first-id等.xlsx')
+  assert.equal(feedbackChatFilename({ conversations: [first, second, conversation('third-id')] }, date), '小安_聊天评价_fenbi2027.xlsx')
+  assert.equal(feedbackChatFilename({ conversations: [first, conversation('guest-id', guest)] }, date), '小安_聊天评价_多用户_2026-12-03.xlsx')
+  const table = { name: '聊天评价', headers: ['会话ID'], widths: [38], rows: [] }
+  await downloadFeedbackWorkbook([table], 'chat', signal(), { conversations: [first] })
+  assert.equal(downloadName, '小安_聊天评价_fenbi2027_first-id.xlsx')
+})
 
 test('contact export loads every page, preserves field names and deduplicates IDs', async () => {
   const calls = []
