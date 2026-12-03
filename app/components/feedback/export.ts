@@ -1,6 +1,6 @@
 export interface ExportPage<T> { items: T[], nextOffset: number | null }
 export interface ExportConversation { id: string, userId: string | null, createdAt?: number, turnCount: number, reviewCount: number }
-export interface ExportTurn { number: number, responseId: string, question: string, answer: string, score: number | null, comment: string | null, reviewedAt?: string | null }
+export interface ExportTurn { number: number, responseId: string, question: string, answer: string, score: number | null, comment: string | null, reviewedAt?: string | null, debug?: Record<string, unknown> | null }
 export interface ExportContact { id: string, createdAt: string, message: string, name: string | null, phone: string | null, wechat: string | null, email: string | null }
 export interface ExportFailure { id: string, userId: string | null, conversationId: string | null, responseId: string | null, question: string, stage: string, status: number, comment: string, code: string | null, createdAt: string }
 export type ExportRow = Record<string, string | number | null>
@@ -32,6 +32,21 @@ async function collect<T>(path: string, signal: AbortSignal, load: PageLoader): 
   }
 }
 
+function withTurnDebug(table: ExportTable, row: ExportRow, debug: ExportTurn['debug']): ExportRow {
+  if (debug == null) { return row }
+  // Count code points to stay within Excel's UTF-16 cell limit without splitting a surrogate pair.
+  const chunks = JSON.stringify(debug).match(/[\s\S]{1,16000}/gu) ?? []
+  for (const [index, chunk] of chunks.entries()) {
+    const header = index === 0 ? 'Debug' : `Debug (${index + 1})`
+    if (!table.headers.includes(header)) {
+      table.headers.push(header)
+      table.widths.push(60)
+    }
+    row[header] = chunk
+  }
+  return row
+}
+
 export async function collectSelectedFeedbackExport(
   conversations: ExportConversation[], signal: AbortSignal,
   progress: (message: string) => void, load: PageLoader = loadExportPage,
@@ -46,15 +61,17 @@ export async function collectSelectedFeedbackExport(
       会话ID: conversation.id, 用户ID: conversation.userId ?? '游客',
       创建时间: conversation.createdAt == null ? null : new Date(conversation.createdAt * 1000).toISOString(),
     }
-    tables.push({
+    const table: ExportTable = {
       name: `${index + 1} - ${conversation.id.slice(0, 8)}`,
-      headers: ['会话ID', '用户ID', '创建时间', '轮次', '问题', '回答', '评分', '反馈建议', '评价时间'],
-      widths: [38, 36, 28, 10, 60, 90, 10, 60, 28],
-      rows: unique.length ? unique.map(turn => ({
-        ...metadata, 轮次: turn.number, 问题: turn.question, 回答: turn.answer,
-        评分: turn.score, 反馈建议: turn.comment, 评价时间: turn.reviewedAt ?? null,
-      })) : [metadata],
-    })
+      headers: ['会话ID', '用户ID', '创建时间', '轮次', '问题', '回答', '评分', '反馈建议', '评价时间', 'Debug'],
+      widths: [38, 36, 28, 10, 60, 90, 10, 60, 28, 60],
+      rows: [],
+    }
+    table.rows = unique.length ? unique.map(turn => withTurnDebug(table, {
+      ...metadata, 轮次: turn.number, 问题: turn.question, 回答: turn.answer,
+      评分: turn.score, 反馈建议: turn.comment, 评价时间: turn.reviewedAt ?? null,
+    }, turn.debug)) : [metadata]
+    tables.push(table)
   }
   return tables
 }
@@ -89,17 +106,22 @@ export async function collectFeedbackExport(
   progress('正在读取全部会话列表…')
   const list = await collect<ExportConversation>('/api/feedback', signal, load)
   const conversations = [...new Map(list.map(item => [item.id, item])).values()]
-  const rows: ExportRow[] = []
+  const table: ExportTable = {
+    name: '聊天评价',
+    headers: ['会话ID', '用户ID', '轮次', '回答ID', '问题', '回答', '评分', '反馈建议', '评价时间', 'Debug'],
+    widths: [38, 36, 10, 38, 60, 90, 10, 60, 28, 60],
+    rows: [],
+  }
   for (const [index, conversation] of conversations.entries()) {
     progress(`正在读取会话 ${index + 1} / ${conversations.length}…`)
     const turns = await collect<ExportTurn>(`/api/feedback?conversationId=${encodeURIComponent(conversation.id)}`, signal, load)
     const unique = [...new Map(turns.map(item => [item.responseId, item])).values()]
     if (unique.length < conversation.turnCount) { throw new Error('会话记录在导出期间发生变化，请刷新后重新下载') }
-    rows.push(...unique.map(turn => ({
+    table.rows.push(...unique.map(turn => withTurnDebug(table, {
       会话ID: conversation.id, 用户ID: conversation.userId || '游客',
       轮次: turn.number, 回答ID: turn.responseId, 问题: turn.question, 回答: turn.answer,
       评分: turn.score, 反馈建议: turn.comment, 评价时间: turn.reviewedAt || null,
-    })))
+    }, turn.debug)))
   }
   progress('正在读取全部失败记录…')
   const failures = await collect<ExportFailure>('/api/feedback/failures', signal, load)
@@ -110,7 +132,7 @@ export async function collectFeedbackExport(
       创建时间: item.createdAt == null ? null : new Date(item.createdAt * 1000).toISOString(),
       对话轮数: item.turnCount, 评价条数: item.reviewCount,
     })) },
-    { name: '聊天评价', headers: ['会话ID', '用户ID', '轮次', '回答ID', '问题', '回答', '评分', '反馈建议', '评价时间'], widths: [38, 36, 10, 38, 60, 90, 10, 60, 28], rows },
+    table,
     { name: '失败记录', headers: ['记录ID', '会话ID', '用户ID', '回答ID', '用户输入', '失败阶段', '错误状态', '错误代码', '评价（失败原因）', '记录时间', '来源'], widths: [38, 38, 36, 38, 60, 24, 14, 30, 80, 28, 24], rows: uniqueFailures.map(item => ({
       记录ID: item.id, 会话ID: item.conversationId, 用户ID: item.userId || '游客', 回答ID: item.responseId,
       用户输入: item.question, 失败阶段: item.stage === 'create_conversation' ? '建立会话失败' : '生成回答失败',

@@ -13,7 +13,7 @@ const originalRequire = mod.require.bind(mod)
 let workbook, downloadName
 mod.require = name => name === 'xlsx' ? { ...XLSX, writeFile: (book, name) => { workbook = book; downloadName = name } } : originalRequire(name)
 mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, filename)
-const { collectFeedbackExport, collectSelectedFeedbackExport, downloadFeedbackWorkbook, loadExportPage } = mod.exports
+const { collectFeedbackExport, collectSelectedFeedbackExport, collectSelectedUserFeedbackExport, downloadFeedbackWorkbook, loadExportPage } = mod.exports
 const originalFetch = globalThis.fetch
 afterEach(() => { globalThis.fetch = originalFetch; workbook = null; downloadName = null })
 const signal = () => new AbortController().signal
@@ -55,6 +55,35 @@ test('chat export follows both conversation and turn pagination, keeps unreviewe
   assert.equal(tables[1].rows[0].用户ID, '游客')
   await downloadFeedbackWorkbook(tables, 'chat', signal())
   assert.deepEqual(workbook.SheetNames, ['会话汇总', '聊天评价', '失败记录'])
+})
+
+test('all chat download scopes preserve per-turn Debug, including across pages and Excel columns', async () => {
+  const conversation = { id: 'c1', userId: 'user_alice', turnCount: 3, reviewCount: 0 }
+  const shortDebug = { timings: { total: 120 } }
+  const longDebug = { diagnostics: { details: '中'.repeat(15970) + '🙂'.repeat(40000) } }
+  const first = { number: 1, responseId: 'r1', question: '问题', answer: '回答', score: null, comment: null, debug: shortDebug }
+  const readPage = async (url) => {
+    if (url.startsWith('/api/feedback/failures?')) { return { items: [], nextOffset: null } }
+    if (!url.includes('conversationId=')) { return { items: [conversation], nextOffset: null } }
+    if (url.endsWith('offset=0')) { return { items: [first, { ...first, number: 2, responseId: 'r2', debug: null }], nextOffset: 50 } }
+    return { items: [{ ...first, number: 3, responseId: 'r3', debug: longDebug }], nextOffset: null }
+  }
+  const progress = () => {}
+  for (const collect of [
+    () => collectFeedbackExport('chat', signal(), progress, readPage),
+    () => collectSelectedFeedbackExport([conversation], signal(), progress, readPage),
+    () => collectSelectedUserFeedbackExport(['user_alice'], signal(), progress, readPage),
+  ]) {
+    await downloadFeedbackWorkbook(await collect(), 'chat', signal())
+    const roundtrip = XLSX.read(XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }), { type: 'buffer' })
+    const sheet = roundtrip.Sheets['聊天评价'] ?? roundtrip.Sheets['1 - c1']
+    const [headers, shortRow, missingRow, longRow] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null })
+    const debugColumn = headers.indexOf('Debug')
+    assert.deepEqual(headers.slice(debugColumn), ['Debug', 'Debug (2)', 'Debug (3)', 'Debug (4)'])
+    assert.deepEqual(JSON.parse(shortRow[debugColumn]), shortDebug)
+    assert.equal(missingRow[debugColumn], null)
+    assert.deepEqual(JSON.parse(longRow.slice(debugColumn).join('')), longDebug)
+  }
 })
 
 test('chat export includes all failed inputs even without any completed conversation', async () => {
