@@ -49,6 +49,15 @@ export default function AccountControls({ onOpenPrivacy, onOpenMemory, onRegiste
     document.addEventListener('pointerdown', close)
     return () => document.removeEventListener('pointerdown', close)
   }, [])
+  if (!isLoaded) {
+    return <div className="chat-account-menu">
+      <div className="chat-account-loading" role="status">
+        <span aria-hidden="true" className="size-[18px] shrink-0 rounded-full border-2 border-current border-b-transparent motion-safe:animate-spin" />
+        <span className="sr-only">正在确认登录状态</span>
+      </div>
+    </div>
+  }
+
   return <details ref={menu} className="chat-account-menu" onToggle={event => { if (event.currentTarget.open) { onMenuOpen?.() } }} onKeyDown={event => {
     if (event.key === 'Escape' && !event.nativeEvent.isComposing && event.currentTarget.open) {
       event.preventDefault(); event.stopPropagation(); event.currentTarget.open = false
@@ -62,12 +71,12 @@ export default function AccountControls({ onOpenPrivacy, onOpenMemory, onRegiste
       <span>{isSignedIn ? '账号' : '登录'}</span>
     </summary>
     <div className="chat-account-popover">
-      <p className="break-all">{!isLoaded ? '正在加载账号…' : isSignedIn ? `已登录${displayName ? `：${displayName}` : ''}` : '正在以游客身份聊天'}</p>
-      {isLoaded && !isSignedIn && <button type="button" onClick={() => {
+      <p className="break-all">{isSignedIn ? `已登录${displayName ? `：${displayName}` : ''}` : '正在以游客身份聊天'}</p>
+      {!isSignedIn && <button type="button" onClick={() => {
         if (menu.current) { menu.current.open = false }
         onRegister()
       }}>注册 / 登录</button>}
-      <button type="button" disabled={!isLoaded} onClick={() => { if (menu.current) { menu.current.open = false }; onOpenPrivacy() }}>隐私与保存</button>
+      <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onOpenPrivacy() }}>隐私与保存</button>
       {isSignedIn && <>
         {nicknameDraft === null
           ? <button type='button' onClick={() => setNicknameDraft(nickname)} className='min-h-11 w-full rounded-lg px-3 text-left hover:bg-[#FFF1E5]'>{nickname ? '编辑昵称' : '设置昵称'}</button>

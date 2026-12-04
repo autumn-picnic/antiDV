@@ -1,15 +1,23 @@
-.chat-account-menu > summary {
+.chat-account-menu > :is(summary, .chat-account-loading) {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 44px;
   height: 44px;
   list-style: none;
-  cursor: pointer;
   border: 1px solid #d5c9bf;
   border-radius: 50%;
   color: #655649;
   background: #fbf9f7;
+}
+
+.chat-account-menu > summary {
+  cursor: pointer;
+}
+
+.chat-account-menu > .chat-account-loading {
+  min-width: 64px;
+  cursor: default;
 }
 
 .chat-account-menu > summary::-webkit-details-marker {
