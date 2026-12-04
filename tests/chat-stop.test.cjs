@@ -53,6 +53,7 @@ async function harness({ delayedCreate = false, delayedPaint = false } = {}) {
       titleModule._compile(ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '../utils/conversation-title.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, titleModule.id)
       return titleModule.exports
     }
+    if (name === '../lib/auth/guest-history') { return { readHistoryState: () => null, writeHistoryState() {} } }
     if (name === '../service') { return api }
     if (name === '../utils/stream-renderer') { return { createStreamRenderer(append) {
       const paint = deferred()

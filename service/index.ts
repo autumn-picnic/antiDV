@@ -64,11 +64,20 @@ export async function createConversation(signal?: AbortSignal): Promise<{ conver
   return data
 }
 
-export async function fetchConversations(signal?: AbortSignal): Promise<ConversationSummary[]> {
+export async function claimGuestHistory(flowId: string, userId: string, signal?: AbortSignal) {
+  const query = new URLSearchParams({ handoff_id: flowId, expected_user: userId })
+  const { claimed_count, current_id } = await (await request(`/me/claim-guest?${query}`, { method: 'POST', signal })).json()
+  if (!Number.isSafeInteger(claimed_count) || claimed_count < 0 || (current_id !== null && typeof current_id !== 'string')) {
+    throw new ChatApiError(502, '游客历史返回格式无效')
+  }
+  return { claimed_count, current_id } as { claimed_count: number, current_id: string | null }
+}
+
+export async function fetchConversations(signal?: AbortSignal, recent = false): Promise<ConversationSummary[]> {
   const items: ConversationSummary[] = []
   let offset = 0
   while (true) {
-    const page = await (await request(`/conversations?limit=100&offset=${offset}`, { signal })).json()
+    const page = await (await request(`/conversations?limit=100&offset=${offset}${recent ? '&recent=true' : ''}`, { signal })).json()
     if (!Array.isArray(page.items) || page.items.some((item: ConversationSummary) => typeof item.id !== 'string')) {
       throw new ChatApiError(502, '会话列表格式无效')
     }
@@ -113,6 +122,19 @@ export async function fetchConversation(id: string, signal?: AbortSignal): Promi
     if (!Number.isInteger(page.next_after) || page.next_after <= after) { throw new ChatApiError(502, '记录分页格式无效') }
     after = page.next_after
   }
+}
+
+export async function fetchConversationLatest(id: string, signal?: AbortSignal, before?: number): Promise<ConversationView> {
+  const query = new URLSearchParams({ limit: '50', latest: 'true' })
+  if (before !== undefined) { query.set('before', String(before)) }
+  const page: ConversationView = await (await request(`/conversations/${encodeURIComponent(id)}?${query}`, { signal })).json()
+  if (page.conversation_id !== id || !Array.isArray(page.turns)
+    || page.turns.some(turn => typeof turn.user !== 'string' || typeof turn.assistant !== 'string')
+    || (page.next_before !== null && (!Number.isSafeInteger(page.next_before) || page.next_before! <= 0
+      || (before !== undefined && page.next_before! >= before)))) {
+    throw new ChatApiError(502, '会话记录格式无效')
+  }
+  return page
 }
 
 export async function fetchCurrentConversation(signal?: AbortSignal): Promise<ConversationView | null> {

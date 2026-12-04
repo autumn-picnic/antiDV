@@ -24,9 +24,9 @@ import '@/app/styles/figma-chat.css'
 import '@/app/styles/chat-redesign.css'
 import '@/app/styles/chat-approved-layout.css'
 
-export interface IMainProps { params?: unknown, initialSettings?: 'memory' | 'privacy' }
+export interface IMainProps { params?: unknown, initialSettings?: 'memory' | 'privacy', historyReturn?: 'import' | 'skip' | 'cancel' }
 
-const Main: FC<IMainProps> = ({ initialSettings }) => {
+const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
   const { user, isLoaded, isSignedIn } = useUser()
   const automaticDebug = Boolean(isSignedIn && isFeedbackAdminEmail(user?.primaryEmailAddress?.emailAddress, user?.primaryEmailAddress?.verification?.status === 'verified'))
   const guestPrompt = useGuestLoginPrompt(Boolean(isSignedIn))
@@ -35,10 +35,11 @@ const Main: FC<IMainProps> = ({ initialSettings }) => {
   const [memoryOpen, setMemoryOpen] = useState(false)
   const [privacyOpen, setPrivacyOpen] = useState(false)
   const [composerTarget, setComposerTarget] = useState<HTMLDivElement | null>(null)
-  const { operation, prepareConversation, conversationList, conversationId: currConversationId, chatList, busy, isResponding, failure, send: handleSend, selectConversation, remove: handleDeleteConversation, clearAll: handleClearAll, recover, retry, stop, review, reviewError, debugEnabled } = useChatflow({ authReady: isLoaded, signedIn: Boolean(isSignedIn), debug: automaticDebug, onCompleted: guestPrompt.completed, historyOpen: drawer === 'history', authKey: user?.id })
+  const { operation, prepareConversation, conversationList, conversationId: currConversationId, chatList, busy, isResponding, failure, send: handleSend, selectConversation, remove: handleDeleteConversation, clearAll: handleClearAll, recover, retry, stop, review, reviewError, debugEnabled, historyImport, retryHistoryImport, hasOlderHistory, loadOlderHistory } = useChatflow({ authReady: isLoaded, signedIn: Boolean(isSignedIn), debug: automaticDebug, onCompleted: guestPrompt.completed, historyOpen: drawer === 'history', authKey: user?.id, historyReturn })
   const conversationName = conversationList.find(item => item.id === currConversationId)?.name || '和小安聊聊'
   const chatListDomRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLElement>(null)
+  const previousChat = useRef<{ id: string, first?: string, last?: string, height: number } | null>(null)
   const followLatest = useRef(true)
   const [announcement, setAnnouncement] = useState('')
   const [fullAnnouncement, setFullAnnouncement] = useState('')
@@ -54,9 +55,18 @@ const Main: FC<IMainProps> = ({ initialSettings }) => {
 
   useEffect(() => {
     const element = scrollRef.current
-    if (!element || !chatList.some(item => !item.isOpeningStatement)) { return }
-    if (followLatest.current) { element.scrollTop = element.scrollHeight }
-  }, [chatList, isResponding, operation])
+    if (!element || !chatList.some(item => !item.isOpeningStatement)) { previousChat.current = null; return }
+    const previous = previousChat.current
+    const first = chatList[0]?.id
+    const last = chatList.at(-1)?.id
+    if (previous?.id === currConversationId && previous.last === last && previous.first !== first) {
+      element.scrollTop += element.scrollHeight - previous.height
+    }
+    else if (!previous || previous.id !== currConversationId || followLatest.current) {
+      element.scrollTop = element.scrollHeight
+    }
+    previousChat.current = { id: currConversationId, first, last, height: element.scrollHeight }
+  }, [chatList, currConversationId, isResponding, operation])
 
   useEffect(() => {
     if (!operation) { setFullAnnouncement(''); return }
@@ -122,10 +132,14 @@ const Main: FC<IMainProps> = ({ initialSettings }) => {
         onShowResourcePanel={() => setDrawer(value => value === 'resources' ? null : 'resources')}
         onCreateNewChat={() => void handleConversationIdChange('-1')}
         hasSetInputs
-        accountControls={<AccountControls onMenuOpen={() => setDrawer(null)} onRegister={guestPrompt.open} onOpenPrivacy={() => { setMemoryOpen(false); void openPrivacy() }} onOpenMemory={() => { setPrivacyOpen(false); setMemoryOpen(true) }} />}
+        accountControls={<AccountControls onImportGuestHistory={() => void retryHistoryImport(false)} onMenuOpen={() => setDrawer(null)} onRegister={guestPrompt.open} onOpenPrivacy={() => { setMemoryOpen(false); void openPrivacy() }} onOpenMemory={() => { setPrivacyOpen(false); setMemoryOpen(true) }} />}
 
       />
       {isLoaded && isSignedIn && <AnalysisConsentCompletion key={user?.id} />}
+      {historyImport && <div role='status' className='flex flex-wrap items-center gap-2 px-4 py-2 text-sm'>
+        <span>{historyImport.status === 'loading' ? '正在恢复聊天记录…' : historyImport.status === 'error' ? '游客聊天暂未导入' : historyImport.count ? `已导入 ${historyImport.count} 段游客聊天` : '此浏览器没有可导入的游客聊天'}</span>
+        {historyImport.status === 'error' && <button type='button' className='min-h-11 underline' onClick={() => void retryHistoryImport()}>重试</button>}
+      </div>}
       {guestPrompt.visible && isLoaded && <GuestLoginPrompt onContinue={guestPrompt.dismiss} conversationId={currConversationId} />}
       <div ref={contentRef} className="flex min-h-0 flex-1 overflow-hidden">
         {/* main + resource panel */}
@@ -143,6 +157,9 @@ const Main: FC<IMainProps> = ({ initialSettings }) => {
 
             <h1 id="conversation-title" tabIndex={-1} className="sr-only">{conversationName}</h1>
             <div className='chat-content-container relative grow w-full max-w-[900px] px-4 pt-8 mx-auto mb-3.5' style={{ paddingBottom: 24 }} ref={chatListDomRef}>
+              {hasOlderHistory && <div className='flex justify-center p-2'>
+                <button type='button' disabled={busy} className='min-h-11 px-3 text-sm underline disabled:opacity-60' onClick={() => void loadOlderHistory()}>加载更早的聊天记录</button>
+              </div>}
               <Chat
                 composerTarget={composerTarget}
                 speechResetKey={`${currConversationId}:${isSignedIn ? 'account' : 'guest'}`}
@@ -203,4 +220,7 @@ const Main: FC<IMainProps> = ({ initialSettings }) => {
   )
 }
 
-export default React.memo(Main)
+export default function Main(props: IMainProps) {
+  const { user } = useUser()
+  return <ChatPage key={user?.id || 'guest'} {...props} />
+}

@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import useModalDialog from '@/hooks/use-modal-dialog'
 import { useRouter } from 'next/navigation'
+import { writeHistoryState } from '@/lib/auth/guest-history'
 import { quickEscape } from '@/app/components/quick-exit'
 import { ANALYSIS_CONSENT_TEXT } from '@/lib/privacy/analysis-consent'
 import { prepareAnalysisConsent } from '@/service/analysis-consent'
@@ -22,6 +23,8 @@ export default function GuestLoginPrompt({ onContinue, conversationId }: { onCon
     setError('')
     try {
       await prepareAnalysisConsent(granted, conversationId)
+      writeHistoryState('guest', conversationId === '-1' ? null : conversationId)
+      writeHistoryState('skip', null)
       onContinue()
       router.push('/sign-up')
     }

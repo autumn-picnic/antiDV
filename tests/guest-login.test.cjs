@@ -56,6 +56,7 @@ function load(file) {
     if (name === '@/service' || name === '../service') return service
     if (name === '../utils/stream-renderer') return { createStreamRenderer: append => ({ push: append, finish: async () => {}, cancel() {} }) }
     if (name === '../utils/conversation-title') return load('utils/conversation-title.ts')
+    if (name === '../lib/auth/guest-history') return load('lib/auth/guest-history.ts')
     if (name.startsWith('@/')) return load(`${name.slice(2)}.ts`)
     return originalRequire(name)
   }
@@ -150,3 +151,35 @@ test('manual prompt is hidden when signed in', () => {
   signedIn = true
   assert.equal(prompt.render().visible, false)
 })
+
+
+for (const original of ['old', null]) {
+  test(`account return imports all history and restores ${original || 'the latest chat'}`, async () => {
+    const storage = new Map(original ? [['xiaoan_guest_history_guest', original]] : [])
+    globalThis.sessionStorage = { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }
+    globalThis.window = { location: { href: 'https://example.com/chat?guestHistory=import' }, history: { replaceState() {} } }
+    const previous = { ...service }
+    const calls = []
+    Object.assign(service, {
+      claimGuestHistory: async (_, user) => { calls.push(['claim', user]); return { claimed_count: 2, current_id: null } },
+      fetchConversations: async (_, recent) => { calls.push(['list', recent]); return [{ id: 'new', last_completed_at: 2 }, { id: 'old', last_completed_at: 1 }] },
+      fetchConversationLatest: async id => ({ conversation_id: id, turns: [{ user: id, assistant: 'answer' }] }),
+    })
+    try {
+      const chat = hooks(() => useChatflow({ authReady: true, signedIn: true, authKey: 'user_test', historyReturn: 'import', onCompleted() {} }))
+      await new Promise(resolve => setImmediate(resolve))
+      chat.render()
+      assert.deepEqual(calls, [['claim', 'user_test'], ['list', true]])
+      assert.equal(chat.value.conversationId, original || 'new')
+      assert.deepEqual(chat.value.conversationList.map(row => row.id), ['new', 'old'])
+      assert.equal(chat.value.historyImport.count, 2)
+    }
+    finally {
+      Object.assign(service, previous)
+      delete service.claimGuestHistory
+      delete service.fetchConversationLatest
+      delete globalThis.sessionStorage
+      delete globalThis.window
+    }
+  })
+}

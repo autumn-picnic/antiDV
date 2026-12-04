@@ -43,6 +43,7 @@ export type DebugChatItem = import('./app').ChatItem & { reasoning?: string, deb
 export interface ConversationSummary {
   id: string
   created_at: string | number
+  last_completed_at?: number | null
   updated_at?: string | number
   expires_at?: string | null
 }
@@ -65,6 +66,7 @@ export interface ConversationView {
   conversation_id: string
   turns: ConversationTurn[]
   next_after?: number | null
+  next_before?: number | null
 }
 
 export interface CompletedResponse {

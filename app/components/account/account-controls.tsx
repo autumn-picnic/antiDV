@@ -8,10 +8,8 @@ import { quickEscape } from '@/app/components/quick-exit'
 
 const MAX_NICKNAME_LENGTH = 40
 
-export default function AccountControls({ onOpenPrivacy, onOpenMemory, onRegister, onMenuOpen }: { onMenuOpen?: () => void, onOpenPrivacy: () => void, onOpenMemory: () => void, onRegister: () => void }) {
+export default function AccountControls({ onOpenPrivacy, onOpenMemory, onRegister, onMenuOpen, onImportGuestHistory }: { onImportGuestHistory?: () => void, onMenuOpen?: () => void, onOpenPrivacy: () => void, onOpenMemory: () => void, onRegister: () => void }) {
   const { user, isLoaded, isSignedIn } = useUser()
-  const [status, setStatus] = useState('')
-  const [busy, setBusy] = useState(false)
   const nicknameId = useId()
   const [nicknameDraft, setNicknameDraft] = useState<string | null>(null)
   const [nicknameError, setNicknameError] = useState('')
@@ -43,17 +41,6 @@ export default function AccountControls({ onOpenPrivacy, onOpenMemory, onRegiste
     }
   }
 
-  async function claim() {
-    setBusy(true)
-    try {
-      const response = await fetch('/v1/me/claim-guest', { method: 'POST', credentials: 'include', cache: 'no-store' })
-      if (!response.ok) { throw new Error() }
-      const result = await response.json()
-      setStatus(`已关联 ${result.claimed_count} 个游客会话，刷新页面后可查看。`)
-    }
-    catch { setStatus('关联未完成，请稍后重试。') }
-    finally { setBusy(false) }
-  }
   const menu = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     const close = (event: PointerEvent) => {
@@ -107,11 +94,10 @@ export default function AccountControls({ onOpenPrivacy, onOpenMemory, onRegiste
           </form>}
 
         <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onOpenMemory() }}>记忆管理</button>
-        <button type="button" disabled={busy} onClick={() => void claim()}>将本设备旧游客记录关联到账号</button>
+        {onImportGuestHistory && <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onImportGuestHistory() }}>将本设备旧游客记录关联到账号</button>}
         {user?.publicMetadata.role === 'admin' && isFeedbackAdminEmail(user.primaryEmailAddress?.emailAddress, user.primaryEmailAddress?.verification?.status === 'verified') && <Link href="/feedback">反馈管理</Link>}
         <button type="button" onClick={quickEscape}>退出并清除此设备登录</button>
       </>}
-      {status && <p role="status">{status}</p>}
     </div>
   </details>
 }
