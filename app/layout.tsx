@@ -1,5 +1,5 @@
 import { ClerkProvider } from '@clerk/nextjs'
-import { zhCN } from '@clerk/localizations'
+import { clerkLocalization } from '@/lib/auth/clerk-localization'
 import type { Metadata } from 'next'
 import { getLocaleOnServer } from '@/i18n/server'
 
@@ -65,7 +65,7 @@ const LocaleLayout = async ({
 }) => {
   const locale = await getLocaleOnServer()
   return (
-    <ClerkProvider localization={zhCN}>
+    <ClerkProvider localization={clerkLocalization}>
       <html lang={locale ?? 'zh-Hans'} className="h-full">
         <head>
           {/* Preconnect to Google Fonts to reduce DNS + TLS latency */}
