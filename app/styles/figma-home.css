@@ -44,7 +44,7 @@
   right: auto;
 }
 
-.home-account-controls .chat-account-menu > summary {
+.home-account-controls .chat-account-menu > :is(summary, .chat-account-loading) {
   gap: 8px;
   width: auto;
   padding: 4px 12px;

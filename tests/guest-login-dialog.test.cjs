@@ -4,8 +4,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const Module = require('node:module')
 const ts = require('typescript')
-let rendering, submissions, routes, dismissed, save, signedIn, clerkUser
-function reset() { submissions = []; routes = []; dismissed = 0; save = async () => {}; signedIn = false; clerkUser = null }
+let rendering, submissions, routes, dismissed, save, loaded, signedIn, clerkUser
+function reset() { submissions = []; routes = []; dismissed = 0; save = async () => {}; loaded = true; signedIn = false; clerkUser = null }
 reset(); afterEach(() => { mock.restoreAll(); reset() })
 const react = {
   useState(initial) {
@@ -31,7 +31,7 @@ function load(file) {
     if (name === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) }
     if (name === 'next/navigation') return { useRouter: () => ({ push: url => routes.push(url) }) }
     if (name === 'next/link') return { default: 'a' }
-    if (name === '@clerk/nextjs') return { useUser: () => ({ isLoaded: true, isSignedIn: signedIn, user: clerkUser }) }
+    if (name === '@clerk/nextjs') return { useUser: () => ({ isLoaded: loaded, isSignedIn: signedIn, user: clerkUser }) }
     if (name === '@heroicons/react/24/outline') return { UserCircleIcon: 'svg' }
     if (name === '@/hooks/use-modal-dialog') return { default() {} }
     if (name === '@/app/components/quick-exit') return { quickEscape() {} }
@@ -172,4 +172,21 @@ test('failed nickname save preserves the draft and allows retry', async () => {
   await submit(); runner.render()
   assert.equal(input(runner), undefined)
   assert.equal(clerkUser.unsafeMetadata.xiaoanNickname, '小雨')
+})
+
+test('account control announces loading until Clerk confirms the login state', () => {
+  loaded = false
+  const runner = mount(Controls, {})
+  const status = nodes(runner.tree).find(node => node.props?.role === 'status')
+  assert.ok(status)
+  assert.ok(nodes(status).some(node => node.props?.children === '正在确认登录状态'))
+  assert.equal(nodes(runner.tree).some(node => node.type === 'summary'), false)
+
+  loaded = true
+  runner.render()
+  assert.ok(nodes(runner.tree).some(node => node.props?.children === '登录'))
+
+  signedIn = true
+  runner.render()
+  assert.ok(nodes(runner.tree).some(node => node.props?.children === '账号'))
 })
