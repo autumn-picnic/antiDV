@@ -1,8 +1,9 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { readHistoryState, writeHistoryState } from '../lib/auth/guest-history'
 import { summarizeConversationTitle } from '../utils/conversation-title'
 import { createStreamRenderer } from '../utils/stream-renderer'
-import { ChatApiError, fetchModelConversationTitle, fetchConversationFirstMessage, createConversation, deleteConversation, fetchConversation, fetchConversations, fetchCurrentConversation, sendChatMessage, fetchReviews, saveReview, saveChatFailure } from '../service'
+import { ChatApiError, claimGuestHistory, fetchModelConversationTitle, fetchConversationFirstMessage, createConversation, deleteConversation, fetchConversation, fetchConversationLatest, fetchConversations, fetchCurrentConversation, sendChatMessage, fetchReviews, saveReview, saveChatFailure } from '../service'
 import type { ConversationItem } from '../types/app'
 import type { ConversationView, DebugChatItem, GuardDiagnostic, ChatDebug } from '../types/chatflow'
 
@@ -28,7 +29,7 @@ export interface ChatOperation { id: string, conversationId: string, kind: 'send
 
 interface Failure { message: string, query?: string, conversationId?: string, responseId?: string, needsRecovery?: boolean, debug?: ChatDebug, guard?: GuardDiagnostic, attemptId?: string, fallback?: ChatApiError['fallback'] }
 
-export default function useChatflow({ authReady, signedIn, debug = false, onCompleted, historyOpen = false, authKey }: { authReady: boolean, signedIn: boolean, debug?: boolean, onCompleted: () => void, historyOpen?: boolean, authKey?: string }) {
+export default function useChatflow({ authReady, signedIn, debug = false, onCompleted, historyOpen = false, authKey, historyReturn }: { historyReturn?: 'import' | 'skip' | 'cancel', authReady: boolean, signedIn: boolean, debug?: boolean, onCompleted: () => void, historyOpen?: boolean, authKey?: string }) {
   const [conversationList, setConversationList] = useState<ConversationItem[]>([])
   const [conversationId, setConversationId] = useState('-1')
   const [chatList, setChatList] = useState<DebugChatItem[]>([])
@@ -38,6 +39,10 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
   const [reviewError, setReviewError] = useState('')
   const [operation, setOperation] = useState<ChatOperation | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
+  const [olderHistory, setOlderHistory] = useState<{ id: string, before: number } | null>(null)
+  const [historyImport, setHistoryImport] = useState<{ status: 'loading' | 'success' | 'error', count?: number } | null>(null)
+  const importRequest = useRef<AbortController | null>(null)
+  const interaction = useRef(0)
   const lock = useRef(true)
   const controller = useRef<AbortController | null>(null)
   const renderer = useRef<ReturnType<typeof createStreamRenderer> | null>(null)
@@ -74,7 +79,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
   }
 
   async function refreshList(signal?: AbortSignal) {
-    const rows = await fetchConversations(signal)
+    const rows = await fetchConversations(signal, signedIn)
     if (mounted.current && !signal?.aborted) {
       setConversationList(rows.map(row => ({
         id: row.id,
@@ -84,6 +89,64 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
       })))
     }
     return rows
+  }
+
+  async function importGuestHistory(flowId: string, signal: AbortSignal) {
+    setHistoryImport({ status: 'loading' })
+    const result = await claimGuestHistory(flowId, authKey!, AbortSignal.any([signal, AbortSignal.timeout(5000)]))
+    signal.throwIfAborted()
+    writeHistoryState(`pending:${authKey}`, null)
+    setHistoryImport(result.claimed_count ? { status: 'success', count: result.claimed_count } : null)
+    return result
+  }
+
+  async function openHistory(ids: (string | null | undefined)[], signal: AbortSignal, selection = interaction.current) {
+    for (const id of new Set(ids)) {
+      if (!id || signal.aborted || selection !== interaction.current) { continue }
+      let view: ConversationView
+      try { view = await fetchConversationLatest(id, signal) }
+      catch (error) {
+        if (error instanceof ChatApiError && error.status === 404) { continue }
+        throw error
+      }
+      if (!view.turns.length) { continue }
+      if (!signal.aborted && selection === interaction.current) {
+        setConversationId(id)
+        setChatList(chatItems(view))
+        setOlderHistory(view.next_before == null ? null : { id, before: view.next_before })
+        rememberTitle(id, view.turns[0]?.user || '')
+        void updateModelTitle(id, false)
+      }
+      return
+    }
+  }
+
+  async function retryHistoryImport(restore = true) {
+    if (!authKey || importRequest.current) { return }
+    const flowId = readHistoryState(`pending:${authKey}`) || crypto.randomUUID()
+    const selected = interaction.current
+    writeHistoryState(`pending:${authKey}`, flowId)
+    const abort = new AbortController()
+    importRequest.current = abort
+    let result: Awaited<ReturnType<typeof claimGuestHistory>>
+    try {
+      result = await importGuestHistory(flowId, abort.signal)
+      if (!result.claimed_count) { setHistoryImport({ status: 'success', count: 0 }) }
+    }
+    catch {
+      if (!abort.signal.aborted) { setHistoryImport({ status: 'error' }) }
+      if (importRequest.current === abort) { importRequest.current = null }
+      return
+    }
+    try {
+      const rows = await refreshList(abort.signal)
+      if (restore && !lock.current && selected === 0 && result.claimed_count) {
+        await openHistory([readHistoryState('guest'), result.current_id, ...rows.filter(row => row.last_completed_at != null).map(row => row.id)], abort.signal, selected)
+      }
+      writeHistoryState('guest', null)
+    }
+    catch (error) { if (!abort.signal.aborted) { setFailure({ message: errorMessage(error) }) } }
+    finally { if (importRequest.current === abort) { importRequest.current = null } }
   }
 
   useEffect(() => {
@@ -98,15 +161,57 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     setConversationId('-1')
     setChatList([])
     setOperation(null)
+    setOlderHistory(null)
     setFailure(null)
+    interaction.current = 0
+    setHistoryImport(null)
     const abort = new AbortController()
     controller.current = abort
     let active = true
     const requests = titleRequests.current
     async function init() {
       try {
-        // Keep the new-chat state on page load; history opens only when selected.
-        await refreshList(abort.signal)
+        let guestId: string | null = null
+        let currentId: string | null = null
+        const accountKey = `selected:${authKey}`
+        const originalId = readHistoryState('guest')
+        const pendingKey = `pending:${authKey}`
+        if (signedIn && authKey && historyReturn === 'import') {
+          const flowId = readHistoryState(pendingKey) || crypto.randomUUID()
+          writeHistoryState(pendingKey, flowId)
+          try {
+            const result = await importGuestHistory(flowId, abort.signal)
+            guestId = originalId
+            currentId = result.current_id
+            writeHistoryState('guest', null)
+          }
+          catch { if (active) { setHistoryImport({ status: 'error' }) } }
+        }
+        else if (signedIn && authKey && readHistoryState(pendingKey)) { setHistoryImport({ status: 'error' }) }
+        if (!active) { return }
+        if (historyReturn) {
+          const url = new URL(window.location.href)
+          url.searchParams.delete('guestHistory')
+          window.history.replaceState(null, '', url)
+          writeHistoryState('skip', null)
+          if (historyReturn === 'skip') { writeHistoryState('guest', null) }
+        }
+        const rows = await refreshList(abort.signal)
+        if (signedIn) {
+          const saved = historyReturn ? null : readHistoryState(accountKey)
+          await openHistory([guestId, currentId, saved, ...rows.filter(row => row.last_completed_at != null).map(row => row.id)], abort.signal)
+        }
+        else if (historyReturn === 'cancel') {
+          writeHistoryState('guest', null)
+          if (originalId) { await openHistory([originalId], abort.signal) }
+          else {
+            const view = await fetchCurrentConversation(abort.signal)
+            if (active && view?.turns.length) {
+              setConversationId(view.conversation_id)
+              setChatList(chatItems(view))
+            }
+          }
+        }
       }
       catch (error) {
         if (active) { setFailure({ message: errorMessage(error) }) }
@@ -118,9 +223,14 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     void init()
     return () => {
       active = false; mounted.current = false; controller.current?.abort(); renderer.current?.cancel()
+      importRequest.current?.abort()
       requests.forEach(request => request.abort()); requests.clear()
     }
   }, [authReady, signedIn, authKey])
+
+  useEffect(() => {
+    if (signedIn && authKey && !busy) { writeHistoryState(`selected:${authKey}`, conversationId === '-1' ? null : conversationId) }
+  }, [signedIn, authKey, busy, conversationId])
 
   const conversationIds = conversationList.map(item => item.id).join(',')
   useEffect(() => {
@@ -168,6 +278,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
 
   function start() {
     if (lock.current) { return false }
+    interaction.current += 1
     lock.current = true
     setBusy(true)
     setFailure(null)
@@ -179,13 +290,25 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     if (mounted.current) { setBusy(false); setResponding(false) }
   }
 
+  async function loadOlderHistory() {
+    if (!olderHistory || olderHistory.id !== conversationId || !start()) { return }
+    try {
+      const view = await fetchConversationLatest(conversationId, controller.current!.signal, olderHistory.before)
+      if (!mounted.current) { return }
+      setChatList(list => [...chatItems(view), ...list])
+      setOlderHistory(view.next_before == null ? null : { id: conversationId, before: view.next_before })
+    }
+    catch (error) { if (mounted.current) { setFailure({ message: errorMessage(error) }) } }
+    finally { finish() }
+  }
+
   async function selectConversation(id: string) {
     if (!start()) { return false }
     setOperation(null)
     try {
-      if (id === '-1') { setConversationId('-1'); setChatList([]); return true }
+      if (id === '-1') { setConversationId('-1'); setChatList([]); setOlderHistory(null); return true }
       const view = await fetchConversation(id, controller.current!.signal)
-      if (mounted.current) { setConversationId(id); setChatList(chatItems(view)); rememberTitle(id, view.turns[0]?.user || ''); void updateModelTitle(id, false) }
+      if (mounted.current) { setConversationId(id); setChatList(chatItems(view)); setOlderHistory(null); rememberTitle(id, view.turns[0]?.user || ''); void updateModelTitle(id, false) }
       return true
     }
     catch (error) {
@@ -361,6 +484,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
       if (!mounted.current) { return }
       setConversationId(view?.conversation_id || '-1')
       setChatList(view ? chatItems(view) : [])
+      setOlderHistory(null)
       if (view) {
         rememberTitle(view.conversation_id, view.turns[0]?.user || '')
         void updateModelTitle(view.conversation_id, view.turns.length === 1 && Boolean(failed.responseId) && view.turns[0].response_id === failed.responseId && view.turns[0].status !== 'failed')
@@ -422,6 +546,10 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     failure,
     send,
     selectConversation,
+    hasOlderHistory: olderHistory?.id === conversationId,
+    loadOlderHistory,
+    historyImport,
+    retryHistoryImport,
     recover,
     retry: () => { if (failure?.query && !failure.needsRecovery) { void send(failure.query) } },
     stop: () => cancelSend.current?.(),

@@ -60,6 +60,7 @@ async function chatHarness({ createError, sendError, reportError, currentView, s
     }
     if (name === '../service') { return api }
     if (name === '../utils/stream-renderer') { return { createStreamRenderer: () => ({ push() {}, cancel() {}, finish: async () => {} }) } }
+    if (name === '../lib/auth/guest-history') { return { readHistoryState: () => null, writeHistoryState() {} } }
     throw new Error(`Unexpected module: ${name}`)
   }
   mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, filename)

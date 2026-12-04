@@ -714,3 +714,12 @@ test('failure debug panel renders request identity and retry metadata with escap
   assert.match(html, /content_filter/)
   assert.ok(!html.includes('<script>'))
 })
+
+test('guest handoff reads all existing history without requiring a conversation id', async () => {
+  globalThis.fetch = async (path, options) => {
+    assert.equal(path, '/v1/me/claim-guest?handoff_id=flow&expected_user=user_test')
+    assert.equal(options.method, 'POST')
+    return Response.json({ claimed_count: 2, claimed_ids: ['a', 'b'], current_id: null })
+  }
+  assert.deepEqual(await api.claimGuestHistory('flow', 'user_test'), { claimed_count: 2, current_id: null })
+})

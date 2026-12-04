@@ -14,6 +14,7 @@ export default function HomeAccountControls() {
     <div className='home-account-controls'>
       <AccountControls
         onRegister={() => setLoginOpen(true)}
+        onImportGuestHistory={() => router.push('/chat?guestHistory=import')}
         onOpenMemory={() => router.push('/chat?settings=memory')}
         onOpenPrivacy={() => router.push('/chat?settings=privacy')}
       />
