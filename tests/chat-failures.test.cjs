@@ -25,19 +25,22 @@ async function chatHarness({ createError, sendError, reportError, currentView, s
       return [initial, value => { states[index] = typeof value === 'function' ? value(states[index]) : value }]
     },
     useRef: current => ({ current }),
+    useCallback: fn => fn,
+    useLayoutEffect: callback => effects.push(callback),
     useEffect: callback => effects.push(callback),
   }
   const api = {
     ChatApiError,
     fetchConversations: async () => currentView ? [{ id: currentView.conversation_id }] : [],
-    fetchConversation: async () => currentView,
+    fetchConversationLatest: async () => currentView,
     fetchCurrentConversation: async () => currentView || null,
     createConversation: async () => {
       if (createError) { throw createError }
       return { conversation_id: 'c1' }
     },
     sendChatMessage: async (_id, _message, callbacks) => {
-      callbacks.onStart('r1')
+      if (createError) throw createError
+      callbacks.onStart('r1', _id === '-1' ? 'c1' : undefined)
       if (stop) { hook.stop() }
       if (sendError) { throw sendError }
       return { response_id: 'r1', safety_level: 'normal' }
@@ -67,7 +70,7 @@ async function chatHarness({ createError, sendError, reportError, currentView, s
   hook = mod.exports.default({ authReady: true, signedIn: false, onCompleted() {} })
   for (const effect of effects) { effect() }
   await new Promise(resolve => setImmediate(resolve))
-  return { hook, reports, chatList: () => states[2], failure: () => states.find(value => value && typeof value === 'object' && 'query' in value && 'message' in value) }
+  return { hook, reports, chatList: () => states[3], failure: () => states.find(value => value && typeof value === 'object' && 'query' in value && 'message' in value) }
 }
 
 test('creation failure saves original input with no conversation or response', async () => {

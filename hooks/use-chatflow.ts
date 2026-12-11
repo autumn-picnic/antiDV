@@ -525,7 +525,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
         void saveChatFailure({
           id: attemptId, conversationId: id === '-1' ? null : id,
           responseId: responseId || (error instanceof ChatApiError ? error.responseId : undefined) || null,
-          question: message, stage: startedGeneration ? 'generate_response' : 'create_conversation',
+          question: message, stage: id === '-1' ? 'create_conversation' : 'generate_response',
           status, code: code || null,
           reason: [errorMessage(error), status ? `错误状态 ${status}` : '连接中断或网络不可用', code, guard ? `输出检查：${guard}` : null].filter(Boolean).join('；'),
         }).catch(() => {

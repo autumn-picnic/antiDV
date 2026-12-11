@@ -42,7 +42,7 @@ test('history title read requests only one turn with credentials and cancellatio
   let requests = 0
   globalThis.fetch = async (url, init) => {
     requests++
-    assert.equal(url, '/v1/conversations/c1?limit=1&after=0')
+    assert.equal(url, '/v1/conversations/c1?limit=1&after=0&include_debug=false')
     assert.equal(init.credentials, 'include')
     assert.equal(init.cache, 'no-store')
     assert.equal(init.signal, abort.signal)

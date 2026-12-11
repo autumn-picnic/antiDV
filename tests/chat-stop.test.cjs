@@ -27,6 +27,8 @@ async function harness({ delayedCreate = false, delayedPaint = false } = {}) {
       if (first) { slots[index] = { current: initial } }
       return slots[index]
     },
+    useCallback: fn => fn,
+    useLayoutEffect(callback) { if (first) { effects.push(callback) } },
     useEffect(callback) { if (first) { effects.push(callback) } },
   }
   const creation = deferred()
@@ -35,10 +37,11 @@ async function harness({ delayedCreate = false, delayedPaint = false } = {}) {
     fetchConversations: async () => [],
     fetchCurrentConversation: async () => null,
     createConversation: async () => delayedCreate ? creation.promise : { conversation_id: 'c1' },
-    sendChatMessage(id, message, callbacks, signal) {
+    async sendChatMessage(id, message, callbacks, signal) {
+      if (delayedCreate) { await creation.promise; if (signal.aborted) throw new Error("aborted") }
       const request = { ...deferred(), id, message, callbacks, signal }
       requests.push(request)
-      callbacks.onStart(`r${requests.length}`)
+      callbacks.onStart(`r${requests.length}`, id === '-1' ? 'c1' : undefined)
       return request.promise
     },
     saveChatFailure: async report => { reports.push(report) },
@@ -189,6 +192,7 @@ function composerHarness() {
       if (first) { slots[index] = { current: initial } }
       return slots[index]
     },
+    useCallback: fn => fn,
     useEffect() {},
     memo: component => component,
   }
