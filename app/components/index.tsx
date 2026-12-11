@@ -11,7 +11,6 @@ import Header from '@/app/components/header'
 import ChatDrawer from '@/app/components/chat/drawer'
 import Chat from '@/app/components/chat'
 import ResourcePanel from '@/app/components/resource-panel'
-import BackExitGuard from '@/app/components/back-exit-guard'
 import useChatflow from '@/hooks/use-chatflow'
 import MemoryManager from '@/app/components/memory/memory-manager'
 import AccountControls from '@/app/components/account/account-controls'
@@ -123,7 +122,6 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only"><span key={`${operation?.id}:${operation?.kind}:${announcement}`}>{announcement}</span></div>
       <div aria-live="polite" aria-atomic="true" className="sr-only">{fullAnnouncement}</div>
       {memoryOpen && isSignedIn && <MemoryManager key={currConversationId} conversationId={currConversationId} conversationName={conversationName} disabled={busy || isResponding || Boolean(failure?.needsRecovery)} onClose={() => setMemoryOpen(false)} onSend={text => { setMemoryOpen(false); void handleSend(text) }} />}
-      <BackExitGuard />
       <Header
         title={APP_INFO.title}
         isSidebarOpen={drawer === 'history'}
