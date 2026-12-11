@@ -2,6 +2,8 @@
 import { useClerk } from '@clerk/nextjs'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { leaveForWeather } from '@/lib/quick-exit'
+
 export default function SessionExit() {
   const clerk = useClerk()
   const running = useRef(false)
@@ -27,7 +29,7 @@ export default function SessionExit() {
       // Clear cookies that Clerk may have refreshed during SDK sign-out.
       const cleared = await fetch('/api/session/clear', { method: 'POST', credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000) })
       if (!cleared.ok) { throw new Error('Cleanup incomplete') }
-      window.location.replace('https://www.weather.com.cn/')
+      leaveForWeather()
     }
     catch { setError(true) }
     finally { running.current = false }
@@ -38,7 +40,7 @@ export default function SessionExit() {
       <p>{error ? '连接暂时不可用，退出尚未完全确认。' : '正在退出…'}</p>
       {error && <div className='mt-4 flex gap-6'>
         <button type='button' onClick={() => void cleanup()} className='underline'>重试退出</button>
-        <a href='https://www.weather.com.cn/' referrerPolicy='no-referrer' className='underline'>立即离开</a>
+        <button type='button' onClick={leaveForWeather} className='underline'>立即离开</button>
       </div>}
     </main>
   )

@@ -6,6 +6,7 @@ import { getLocaleOnServer } from '@/i18n/server'
 import './styles/globals.css'
 import './styles/account-menu.css'
 import './styles/markdown.scss'
+import { exitHistoryScript } from '@/lib/quick-exit'
 import QuickExit from '@/app/components/quick-exit'
 
 export const metadata: Metadata = {
@@ -68,6 +69,7 @@ const LocaleLayout = async ({
     <ClerkProvider localization={clerkLocalization}>
       <html lang={locale ?? 'zh-Hans'} className="h-full">
         <head>
+          <script dangerouslySetInnerHTML={{ __html: exitHistoryScript }} />
           {/* Preconnect to Google Fonts to reduce DNS + TLS latency */}
           <link rel="preconnect" href="https://fonts.googleapis.com" />
           <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

@@ -5,7 +5,7 @@ const path = require('node:path')
 const Module = require('node:module')
 const ts = require('typescript')
 
-function load(file, overrides) {
+function load(file, overrides, exportName = 'default') {
   const filename = path.resolve(__dirname, '..', file)
   const mod = new Module(filename, module)
   mod.paths = Module._nodeModulePaths(path.dirname(filename))
@@ -13,18 +13,19 @@ function load(file, overrides) {
   mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, filename)
-  return mod.exports.default
+  return mod.exports[exportName]
 }
 
 test('global Escape respects overlays, composition, consumed keys and repeat; plain Escape exits', () => {
   const saved = Object.fromEntries(['window', 'document', 'localStorage', 'sessionStorage'].map(key => [key, globalThis[key]]))
-  let handler; let layer = null; let cleared = 0; let destination
+  let handler; let layer = null; let cleared = 0; let destination; let marker
   const style = {}
   globalThis.window = { addEventListener: (_, fn) => { handler = fn }, dispatchEvent() {}, location: { replace: value => { destination = value } } }
   globalThis.document = { querySelector: () => layer, documentElement: { style } }
-  globalThis.localStorage = globalThis.sessionStorage = { clear: () => { cleared++ } }
+  globalThis.localStorage = globalThis.sessionStorage = { clear: () => { cleared++ }, setItem: key => { marker = key } }
   try {
     const QuickExit = load('app/components/quick-exit/index.tsx', {
+      '@/lib/quick-exit': { markQuickExit: load('lib/quick-exit.ts', {}, 'markQuickExit') },
       react: { useEffect: fn => fn() }, 'next/navigation': { usePathname: () => '/chat' },
     })
     QuickExit()
@@ -36,6 +37,7 @@ test('global Escape respects overlays, composition, consumed keys and repeat; pl
     assert.equal(destination, '/exit')
     assert.equal(style.visibility, 'hidden')
     assert.equal(cleared, 2)
+    assert.equal(marker, 'xiaoan.quickExitAt')
   }
   finally { Object.assign(globalThis, saved) }
 })

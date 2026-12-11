@@ -2,11 +2,14 @@
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 
+import { markQuickExit } from '@/lib/quick-exit'
+
 export function quickEscape() {
   window.dispatchEvent(new Event('xiaoan:quick-exit'))
   // Hide sensitive content synchronously, then use the dedicated sign-out screen.
   document.documentElement.style.visibility = 'hidden'
   try { localStorage.clear(); sessionStorage.clear() } catch {}
+  markQuickExit()
   window.location.replace('/exit')
 }
 
