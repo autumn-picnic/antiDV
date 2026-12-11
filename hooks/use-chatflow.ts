@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { readHistoryState, writeHistoryState } from '../lib/auth/guest-history'
 import { summarizeConversationTitle } from '../utils/conversation-title'
 import { createStreamRenderer } from '../utils/stream-renderer'
-import { ChatApiError, claimGuestHistory, fetchModelConversationTitle, fetchConversationFirstMessage, createConversation, deleteConversation, fetchConversation, fetchConversationLatest, fetchConversations, fetchCurrentConversation, sendChatMessage, fetchReviews, saveReview, saveChatFailure } from '../service'
+import { ChatApiError, claimGuestHistory, fetchModelConversationTitle, fetchConversationFirstMessage, createConversation, deleteConversation, fetchConversation, fetchConversationLatest, fetchConversationPage, fetchConversations, fetchCurrentConversation, sendChatMessage, fetchReviews, saveReview, saveChatFailure } from '../service'
 import type { ConversationItem } from '../types/app'
 import type { ConversationView, DebugChatItem, GuardDiagnostic, ChatDebug } from '../types/chatflow'
 
@@ -78,9 +78,12 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     setConversationList(list => list.map(item => item.id === id ? { ...item, name: title } : item))
   }
 
+  const removedDuringInit = useRef(new Set<string>())
+  const listRevision = useRef(0)
   async function refreshList(signal?: AbortSignal) {
+    const revision = ++listRevision.current
     const rows = await fetchConversations(signal, signedIn)
-    if (mounted.current && !signal?.aborted) {
+    if (mounted.current && !signal?.aborted && revision === listRevision.current) {
       setConversationList(rows.map(row => ({
         id: row.id,
         name: titles.current.get(row.id) || '未命名对话',
@@ -117,8 +120,9 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
         rememberTitle(id, view.turns[0]?.user || '')
         void updateModelTitle(id, false)
       }
-      return
+      return true
     }
+    return false
   }
 
   async function retryHistoryImport(restore = true) {
@@ -163,6 +167,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     setOperation(null)
     setOlderHistory(null)
     setFailure(null)
+    removedDuringInit.current.clear()
     interaction.current = 0
     setHistoryImport(null)
     const abort = new AbortController()
@@ -196,12 +201,47 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
           writeHistoryState('skip', null)
           if (historyReturn === 'skip') { writeHistoryState('guest', null) }
         }
-        const rows = await refreshList(abort.signal)
         if (signedIn) {
           const saved = historyReturn ? null : readHistoryState(accountKey)
-          await openHistory([guestId, currentId, saved, ...rows.filter(row => row.last_completed_at != null).map(row => row.id)], abort.signal)
+          const preferred = [guestId, currentId, saved]
+          const tried = new Set(preferred)
+          const revision = ++listRevision.current
+          let restored = false
+          function unlock() {
+            if (!active || restored) { return }
+            restored = true
+            lock.current = false
+            setBusy(false)
+          }
+          const preferredReady = openHistory(preferred, abort.signal).then(found => { if (found) { unlock() } })
+          async function loadPages() {
+            let offset: number | null = 0
+            while (active && offset != null && revision === listRevision.current) {
+              const page = await fetchConversationPage(offset, true, abort.signal)
+              if (!active || revision !== listRevision.current) { return }
+              const items = page.items.map(row => ({ id: row.id, name: titles.current.get(row.id) || '未命名对话', inputs: null, introduction: '' }))
+              setConversationList(list => {
+                const known = new Set(list.map(item => item.id))
+                return [...list, ...items.filter(item => !known.has(item.id) && !removedDuringInit.current.has(item.id))]
+              })
+              await preferredReady
+              if (!restored) {
+                const candidates = page.items.filter(row => row.last_completed_at != null && !tried.has(row.id)).map(row => row.id)
+                candidates.forEach(id => tried.add(id))
+                if (await openHistory(candidates, abort.signal)) { unlock() }
+              }
+              offset = page.next_offset
+            }
+          }
+          const results = await Promise.allSettled([preferredReady, loadPages()])
+          if (!active) { return }
+          if (!restored) { unlock() }
+          const failed = results.find(result => result.status === 'rejected')
+          if (failed?.status === 'rejected' && interaction.current === 0) { setFailure({ message: errorMessage(failed.reason) }) }
+          return
         }
-        else if (historyReturn === 'cancel') {
+        await refreshList(abort.signal)
+        if (historyReturn === 'cancel') {
           writeHistoryState('guest', null)
           if (originalId) { await openHistory([originalId], abort.signal) }
           else {
@@ -217,12 +257,12 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
         if (active) { setFailure({ message: errorMessage(error) }) }
       }
       finally {
-        if (active) { lock.current = false; setBusy(false) }
+        if (active && interaction.current === 0) { lock.current = false; setBusy(false) }
       }
     }
     void init()
     return () => {
-      active = false; mounted.current = false; controller.current?.abort(); renderer.current?.cancel()
+      abort.abort(); active = false; mounted.current = false; controller.current?.abort(); renderer.current?.cancel()
       importRequest.current?.abort()
       requests.forEach(request => request.abort()); requests.clear()
     }
@@ -515,6 +555,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
         catch (error) {
           if (!(error instanceof ChatApiError && error.status === 404)) { throw error }
         }
+        removedDuringInit.current.add(id)
         removed.add(id)
         titles.current.delete(id); generatedTitles.current.delete(id)
         titleRequests.current.get(id)?.abort(); titleRequests.current.delete(id)
