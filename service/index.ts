@@ -73,19 +73,26 @@ export async function claimGuestHistory(flowId: string, userId: string, signal?:
   return { claimed_count, current_id } as { claimed_count: number, current_id: string | null }
 }
 
+export async function fetchConversationPage(offset: number, recent: boolean, signal?: AbortSignal) {
+  const page = await (await request(`/conversations?limit=100&offset=${offset}${recent ? '&recent=true' : ''}`, { signal })).json()
+  if (!Array.isArray(page.items) || page.items.some((item: ConversationSummary) => typeof item.id !== 'string')) {
+    throw new ChatApiError(502, '会话列表格式无效')
+  }
+  if (page.next_offset != null && (!Number.isInteger(page.next_offset) || page.next_offset <= offset)) {
+    throw new ChatApiError(502, '会话分页格式无效')
+  }
+  return page as { items: ConversationSummary[], next_offset: number | null }
+}
+
 export async function fetchConversations(signal?: AbortSignal, recent = false): Promise<ConversationSummary[]> {
   const items: ConversationSummary[] = []
-  let offset = 0
-  while (true) {
-    const page = await (await request(`/conversations?limit=100&offset=${offset}${recent ? '&recent=true' : ''}`, { signal })).json()
-    if (!Array.isArray(page.items) || page.items.some((item: ConversationSummary) => typeof item.id !== 'string')) {
-      throw new ChatApiError(502, '会话列表格式无效')
-    }
+  let offset: number | null = 0
+  while (offset != null) {
+    const page = await fetchConversationPage(offset, recent, signal)
     items.push(...page.items)
-    if (page.next_offset == null) { return items }
-    if (!Number.isInteger(page.next_offset) || page.next_offset <= offset) { throw new ChatApiError(502, '会话分页格式无效') }
     offset = page.next_offset
   }
+  return items
 }
 
 export async function fetchModelConversationTitle(id: string, generate: boolean, signal?: AbortSignal): Promise<string | null> {

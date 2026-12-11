@@ -162,7 +162,7 @@ for (const original of ['old', null]) {
     const calls = []
     Object.assign(service, {
       claimGuestHistory: async (_, user) => { calls.push(['claim', user]); return { claimed_count: 2, current_id: null } },
-      fetchConversations: async (_, recent) => { calls.push(['list', recent]); return [{ id: 'new', last_completed_at: 2 }, { id: 'old', last_completed_at: 1 }] },
+      fetchConversationPage: async (_, recent) => { calls.push(['list', recent]); return { items: [{ id: 'new', last_completed_at: 2 }, { id: 'old', last_completed_at: 1 }], next_offset: null } },
       fetchConversationLatest: async id => ({ conversation_id: id, turns: [{ user: id, assistant: 'answer' }] }),
     })
     try {
@@ -180,6 +180,49 @@ for (const original of ['old', null]) {
       delete service.fetchConversationLatest
       delete globalThis.sessionStorage
       delete globalThis.window
+    }
+  })
+}
+
+for (const mode of ['saved', 'unsaved', 'expired', 'switch']) {
+  test(`history becomes interactive while pagination is pending (${mode})`, async () => {
+    const previous = { ...service }
+    const tick = () => new Promise(resolve => setImmediate(resolve))
+    let releasePage
+    const gate = new Promise(resolve => { releasePage = resolve })
+    let account = 'first'
+    const attempted = []
+    globalThis.sessionStorage = { getItem: key => mode !== 'unsaved' && key.endsWith('selected:first') ? 'saved' : null, setItem() {}, removeItem() {} }
+    service.fetchConversationPage = async offset => {
+      const owner = account
+      if ((mode === 'saved' && offset === 0) || offset === 1) await gate
+      return { items: [{ id: `${owner}-${offset}`, last_completed_at: 1 }], next_offset: offset === 0 ? 1 : null }
+    }
+    service.fetchConversationLatest = async id => {
+      attempted.push(id)
+      if (mode === 'expired' && id === 'saved') throw Object.assign(new service.ChatApiError(), { status: 404 })
+      return { conversation_id: id, turns: [{ user: id, assistant: 'answer' }] }
+    }
+    try {
+      const chat = hooks(() => useChatflow({ authReady: true, signedIn: true, authKey: account, onCompleted() {} }))
+      await tick()
+      chat.render()
+      assert.equal(chat.value.busy, false)
+      assert.equal(chat.value.conversationId, ['expired', 'unsaved'].includes(mode) ? 'first-0' : 'saved')
+      if (mode === 'expired') assert.deepEqual(attempted, ['saved', 'first-0'])
+      if (mode === 'switch') { account = 'second'; chat.render(); await tick() }
+      releasePage()
+      await tick()
+      chat.render()
+      assert.deepEqual(chat.value.conversationList.map(row => row.id), [`${account}-0`, `${account}-1`])
+      if (mode === 'switch') assert.equal(chat.value.conversationId, 'second-0')
+    }
+    finally {
+      releasePage()
+      delete service.fetchConversationPage
+      delete service.fetchConversationLatest
+      Object.assign(service, previous)
+      delete globalThis.sessionStorage
     }
   })
 }
