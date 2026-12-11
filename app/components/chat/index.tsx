@@ -166,12 +166,12 @@ const Chat: FC<IChatProps> = ({
     }
   }
 
-  const suggestionClick = (suggestion: string) => {
+  const suggestionClick = React.useCallback((suggestion: string) => {
     if (speech.active) { return }
     setQuery(suggestion)
     queryRef.current = suggestion
     composerRef.current?.querySelector('textarea')?.focus()
-  }
+  }, [speech.active])
 
   const isWelcome = !chatList.some(item => !item.isOpeningStatement)
   const starterQuestions = [
@@ -326,7 +326,7 @@ const Chat: FC<IChatProps> = ({
               number={Math.floor(index / 2) + 1}
               content={item.content}
               useCurrentUserAvatar={useCurrentUserAvatar}
-              imgSrcs={(item.message_files && item.message_files?.length > 0) ? item.message_files.map(item => item.url) : []}
+              files={item.message_files}
               onDelete={onDeleteMessage ? () => onDeleteMessage(item.id) : undefined}
             />
           )
