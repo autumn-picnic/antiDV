@@ -4,6 +4,7 @@ import { PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline'
 import type { ConversationItem } from '@/types/app'
 
 export interface ISidebarProps {
+  loadMore?: (() => Promise<void>) | null
   copyRight: string
   currentId: string
   onCurrentIdChange: (id: string) => void
@@ -13,12 +14,15 @@ export interface ISidebarProps {
   disabled?: boolean
 }
 
-const Sidebar: FC<ISidebarProps> = ({ copyRight, currentId, onCurrentIdChange, list, onDeleteConversation, onClearAll, disabled }) => {
+const Sidebar: FC<ISidebarProps> = ({ loadMore, copyRight, currentId, onCurrentIdChange, list, onDeleteConversation, onClearAll, disabled }) => {
   const [confirmation, setConfirmation] = useState<string | null>(null)
   const conversations = list.filter(item => item.id !== '-1')
   return <div className="chat-history-content">
     <button type="button" className="chat-outline-button" disabled={disabled} onClick={() => onCurrentIdChange('-1')}><PencilSquareIcon aria-hidden="true" />新建对话</button>
-    <nav className="chat-history-list" aria-label="已保存的对话">
+    <nav onScroll={event => {
+      const el = event.currentTarget
+      if (!disabled && el.scrollHeight - el.scrollTop - el.clientHeight < 48) { void loadMore?.() }
+    }} className="chat-history-list" aria-label="已保存的对话">
       {!conversations.length && <p className="chat-panel-note">还没有保存的对话。你可以从一次新的聊天开始。</p>}
       {conversations.map(item => <div key={item.id}>
         <div className={`chat-history-row ${item.id === currentId ? 'is-current' : ''}`}>
@@ -31,6 +35,7 @@ const Sidebar: FC<ISidebarProps> = ({ copyRight, currentId, onCurrentIdChange, l
           <button type="button" onClick={() => setConfirmation(null)}>取消</button>
         </div>}
       </div>)}
+      {loadMore && <button type="button" className="chat-outline-button" disabled={disabled} onClick={() => void loadMore()}>加载更多对话</button>}
     </nav>
     <div className="chat-history-footer">
       {conversations.length > 0 && <button type="button" disabled={disabled} onClick={() => setConfirmation('all')}>清空全部对话</button>}
