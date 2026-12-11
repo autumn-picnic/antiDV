@@ -38,7 +38,7 @@ export interface ChatDebug {
   timings?: Record<string, number | null>
 }
 
-export type DebugChatItem = import('./app').ChatItem & { reasoning?: string, debug?: ChatDebug | null, fallback?: import('../service').FixedFallback }
+export type DebugChatItem = import('./app').ChatItem & { historyTurn?: { id: string, number: number }, reasoning?: string, debug?: ChatDebug | null, fallback?: import('../service').FixedFallback }
 
 export interface ConversationSummary {
   id: string
@@ -64,12 +64,14 @@ export interface ConversationTurn {
 
 export interface ConversationView {
   conversation_id: string
+  policy?: import('./privacy').ConversationPolicy | null
   turns: ConversationTurn[]
   next_after?: number | null
   next_before?: number | null
 }
 
 export interface CompletedResponse {
+  policy?: import('./privacy').ConversationPolicy | null
   suggested_questions?: string[]
   conversation_id: string
   response_id: string

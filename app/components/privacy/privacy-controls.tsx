@@ -15,7 +15,7 @@ import { buttonClass } from './privacy-form-styles'
 
 function message(error: unknown) { return error instanceof ChatApiError ? error.message : '设置暂时不可用，你仍可继续聊天' }
 
-export default function PrivacyControls({ conversationId, signedIn, authReady, busy, completedId, refreshConversation, open, onOpenChange }: {
+export default function PrivacyControls({ conversationId, signedIn, authReady, busy, completedId, refreshConversation, initialPolicy, open, onOpenChange }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   conversationId: string
@@ -24,6 +24,7 @@ export default function PrivacyControls({ conversationId, signedIn, authReady, b
   busy: boolean
   completedId?: string
   refreshConversation: () => Promise<void>
+  initialPolicy?: ConversationPolicy | null
 }) {
   const [options, setOptions] = useState<PrivacyOptions | null>(null)
   const [status, setStatus] = useState<PrivacyStatus | null>(null)
@@ -46,14 +47,20 @@ export default function PrivacyControls({ conversationId, signedIn, authReady, b
     }
     return () => abort.abort()
   }, [authReady, signedIn, reload])
+  const usedPolicy = useRef<ConversationPolicy | null>(null)
   useEffect(() => {
     if (!authReady || conversationId === '-1' || busy) { return }
+    if (initialPolicy && usedPolicy.current !== initialPolicy) {
+      usedPolicy.current = initialPolicy
+      setSnapshot({ id: conversationId, policy: initialPolicy })
+      return
+    }
     const abort = new AbortController()
     fetchConversationPolicy(conversationId, abort.signal).then((value) => {
       if (!abort.signal.aborted) { setSnapshot({ id: conversationId, policy: value }) }
     }).catch((error) => { if (!abort.signal.aborted) { setLoadError(message(error)) } })
     return () => abort.abort()
-  }, [authReady, conversationId, completedId, busy, reload])
+  }, [authReady, conversationId, completedId, busy, reload, initialPolicy])
   useEffect(() => () => mutation.current?.abort(), [conversationId, signedIn])
 
   async function mutate(action: (signal: AbortSignal) => Promise<void>) {

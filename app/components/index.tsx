@@ -34,7 +34,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
   const [memoryOpen, setMemoryOpen] = useState(false)
   const [privacyOpen, setPrivacyOpen] = useState(false)
   const [composerTarget, setComposerTarget] = useState<HTMLDivElement | null>(null)
-  const { operation, prepareConversation, conversationList, conversationId: currConversationId, chatList, busy, isResponding, failure, send: handleSend, selectConversation, remove: handleDeleteConversation, clearAll: handleClearAll, recover, retry, stop, review, reviewError, debugEnabled, historyImport, retryHistoryImport, hasOlderHistory, loadOlderHistory } = useChatflow({ authReady: isLoaded, signedIn: Boolean(isSignedIn), debug: automaticDebug, onCompleted: guestPrompt.completed, historyOpen: drawer === 'history', authKey: user?.id, historyReturn })
+  const { operation, prepareConversation, nextPage, conversationList, conversationId: currConversationId, conversationPolicy, chatList, busy, isResponding, failure, send: handleSend, selectConversation, remove: handleDeleteConversation, clearAll: handleClearAll, recover, retry, stop, review, reviewError, debugEnabled, historyImport, retryHistoryImport, hasOlderHistory, loadOlderHistory } = useChatflow({ authReady: isLoaded, signedIn: Boolean(isSignedIn), debug: automaticDebug, onCompleted: guestPrompt.completed, historyOpen: drawer === 'history', authKey: user?.id, historyReturn })
   const conversationName = conversationList.find(item => item.id === currConversationId)?.name || '和小安聊聊'
   const chatListDomRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLElement>(null)
@@ -175,6 +175,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
                   open={privacyOpen}
                   onOpenChange={setPrivacyOpen}
                   conversationId={currConversationId}
+                  initialPolicy={conversationPolicy}
                   signedIn={Boolean(isSignedIn)}
                   authReady={isLoaded}
                   busy={busy || Boolean(failure?.needsRecovery)}
@@ -206,7 +207,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
         </div>
       </div>
       {drawer === 'history' && <ChatDrawer id="chat-history-drawer" label="历史对话" side="left" onClose={() => setDrawer(null)}>
-        <Sidebar list={conversationList} currentId={currConversationId} onCurrentIdChange={handleConversationIdChange}
+        <Sidebar loadMore={nextPage} list={conversationList} currentId={currConversationId} onCurrentIdChange={handleConversationIdChange}
           onDeleteConversation={handleDeleteConversation} onClearAll={handleClearAll} disabled={busy}
           copyRight={APP_INFO.copyright || APP_INFO.title} />
       </ChatDrawer>}

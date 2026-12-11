@@ -8,6 +8,7 @@ import { HandThumbDownIcon, HandThumbUpIcon } from '@heroicons/react/24/outline'
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import ReviewModal from './review-modal'
+import { fetchTurnDebug } from '@/service'
 import DebugPanel from '../debug-panel'
 import Button from '@/app/components/base/button'
 import StreamdownMarkdown from '@/app/components/base/streamdown-markdown'
@@ -71,6 +72,8 @@ const Answer: FC<IAnswerProps> = ({
   const { id, content, feedback } = item
   const suggestedQuestions = item.fallback ? [] : item.suggestedQuestions ?? ['怎样辨认控制行为', '帮我梳理一下']
   const [showReviewModal, setShowReviewModal] = useState(false)
+  const [lazyDebug, setLazyDebug] = useState<DebugChatItem['debug']>()
+  const [debugStatus, setDebugStatus] = useState('')
   const [copyStatus, setCopyStatus] = useState('')
 
   const copyAnswer = async () => {
@@ -211,7 +214,15 @@ const Answer: FC<IAnswerProps> = ({
                 </div>
               )}
             </div>
-            {debugEnabled && !isResponding && <DebugPanel debug={item.debug} />}
+            {debugEnabled && !isResponding && (item.historyTurn && !item.debug && !lazyDebug ? <button type="button" disabled={debugStatus === '加载中…'} onClick={async () => {
+              const turn = item.historyTurn!
+              setDebugStatus('加载中…')
+              try {
+                const data = await fetchTurnDebug(turn.id, turn.number, item.id)
+                setLazyDebug(data)
+                setDebugStatus(data ? '' : '本轮没有可查看的 Debug')
+              } catch { setDebugStatus('重试加载 Debug') }
+            }}>{debugStatus || '查看 Debug'}</button> : <DebugPanel debug={item.debug || lazyDebug} />)}
             <div className="chat-answer-actions">
               {!isResponding && <button type="button" className="chat-answer-action" aria-label={`复制小安第 ${number} 条回答`} onClick={() => void copyAnswer()}>
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 9h12v12H9zM15 9V3H3v12h6" /></svg><span>复制</span>

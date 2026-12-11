@@ -73,8 +73,8 @@ export async function claimGuestHistory(flowId: string, userId: string, signal?:
   return { claimed_count, current_id } as { claimed_count: number, current_id: string | null }
 }
 
-export async function fetchConversationPage(offset: number, recent: boolean, signal?: AbortSignal) {
-  const page = await (await request(`/conversations?limit=100&offset=${offset}${recent ? '&recent=true' : ''}`, { signal })).json()
+export async function fetchConversationPage(offset: number, recent: boolean, signal?: AbortSignal, limit = 100) {
+  const page = await (await request(`/conversations?limit=${limit}&offset=${offset}${recent ? '&recent=true' : ''}`, { signal })).json()
   if (!Array.isArray(page.items) || page.items.some((item: ConversationSummary) => typeof item.id !== 'string')) {
     throw new ChatApiError(502, '会话列表格式无效')
   }
@@ -107,7 +107,7 @@ export async function fetchModelConversationTitle(id: string, generate: boolean,
 
 /** Title previews need only the earliest retained turn, never the full transcript. */
 export async function fetchConversationFirstMessage(id: string, signal?: AbortSignal): Promise<string> {
-  const page: ConversationView = await (await request(`/conversations/${encodeURIComponent(id)}?limit=1&after=0`, { signal })).json()
+  const page: ConversationView = await (await request(`/conversations/${encodeURIComponent(id)}?limit=1&after=0&include_debug=false`, { signal })).json()
   if (page.conversation_id !== id || !Array.isArray(page.turns)
     || page.turns.some(turn => typeof turn.user !== 'string')) {
     throw new ChatApiError(502, '会话记录格式无效')
@@ -119,20 +119,20 @@ export async function fetchConversation(id: string, signal?: AbortSignal): Promi
   const turns: ConversationView['turns'] = []
   let after = 0
   while (true) {
-    const page: ConversationView = await (await request(`/conversations/${encodeURIComponent(id)}?limit=100&after=${after}`, { signal })).json()
+    const page: ConversationView = await (await request(`/conversations/${encodeURIComponent(id)}?limit=100&include_debug=false&after=${after}`, { signal })).json()
     if (page.conversation_id !== id || !Array.isArray(page.turns)
       || page.turns.some(turn => typeof turn.user !== 'string' || typeof turn.assistant !== 'string')) {
       throw new ChatApiError(502, '会话记录格式无效')
     }
     turns.push(...page.turns)
-    if (page.next_after == null) { return { conversation_id: id, turns } }
+    if (page.next_after == null) { return { ...page, turns } }
     if (!Number.isInteger(page.next_after) || page.next_after <= after) { throw new ChatApiError(502, '记录分页格式无效') }
     after = page.next_after
   }
 }
 
-export async function fetchConversationLatest(id: string, signal?: AbortSignal, before?: number): Promise<ConversationView> {
-  const query = new URLSearchParams({ limit: '50', latest: 'true' })
+export async function fetchConversationLatest(id: string, signal?: AbortSignal, before?: number, limit = 50): Promise<ConversationView> {
+  const query = new URLSearchParams({ limit: String(limit), latest: 'true', include_debug: 'false' })
   if (before !== undefined) { query.set('before', String(before)) }
   const page: ConversationView = await (await request(`/conversations/${encodeURIComponent(id)}?${query}`, { signal })).json()
   if (page.conversation_id !== id || !Array.isArray(page.turns)
@@ -146,7 +146,7 @@ export async function fetchConversationLatest(id: string, signal?: AbortSignal, 
 
 export async function fetchCurrentConversation(signal?: AbortSignal): Promise<ConversationView | null> {
   let response: Response
-  try { response = await request('/conversations/current', { signal }) }
+  try { response = await request('/conversations/current?include_debug=false', { signal }) }
   catch (error) {
     if (error instanceof ChatApiError && error.status === 404) { return null }
     throw error
@@ -162,7 +162,7 @@ export async function deleteConversation(id: string) {
 }
 
 export interface StreamCallbacks {
-  onStart?: (responseId: string) => void
+  onStart?: (responseId: string, newId?: string) => void
   onDelta: (text: string) => void
   onReasoningDelta?: (text: string) => void
 }
@@ -195,13 +195,15 @@ export async function readChatStream(
   const parser = createParser((event) => {
     if (event.type !== 'event' || completed) { return }
     const data = JSON.parse(event.data)
-    if (!data || data.conversation_id !== conversationId || typeof data.response_id !== 'string' || !data.response_id) {
+    const creating = conversationId === '-1' && !responseId
+    if (creating && event.event === 'start' && typeof data?.conversation_id === 'string' && /^[a-zA-Z0-9_-]+$/.test(data.conversation_id) && data.conversation_id !== '-1') { conversationId = data.conversation_id }
+    if (!data || conversationId === '-1' || data.conversation_id !== conversationId || typeof data.response_id !== 'string' || !data.response_id) {
       throw new ChatApiError(502, '回复标识不一致', responseId)
     }
     if (!responseId) {
       if (event.event !== 'start') { throw new ChatApiError(502, '回复缺少开始事件') }
       responseId = data.response_id
-      callbacks.onStart?.(data.response_id)
+      callbacks.onStart?.(data.response_id, creating ? conversationId : undefined)
       return
     }
     if (data.response_id !== responseId) { throw new ChatApiError(502, '回复标识不一致', responseId) }
@@ -266,7 +268,7 @@ export async function readChatStream(
 
 export async function sendChatMessage(id: string, message: string, callbacks: StreamCallbacks, signal: AbortSignal, debug = false) {
   if (!message.trim() || Array.from(message).length > 4000) { throw new ChatApiError(422, httpMessage(422)) }
-  const response = await request(`/conversations/${encodeURIComponent(id)}/responses/stream`, {
+  const response = await request(`/conversations/${id === '-1' ? 'new' : encodeURIComponent(id)}/responses/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
     body: JSON.stringify({ message, debug }),
@@ -300,4 +302,9 @@ export async function saveChatFailure(failure: FailureInput) {
     signal: AbortSignal.timeout(8000),
   })
   if (!response.ok) { throw new Error('失败记录暂未保存') }
+}
+
+export async function fetchTurnDebug(id: string, number: number, responseId: string) {
+  const page: ConversationView = await (await request(`/conversations/${encodeURIComponent(id)}?limit=1&after=${number - 1}&include_debug=true`)).json()
+  return page.conversation_id === id && page.turns[0]?.response_id === responseId ? page.turns[0].debug : null
 }

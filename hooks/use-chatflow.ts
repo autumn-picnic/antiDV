@@ -16,7 +16,7 @@ function chatItems(view: ConversationView): DebugChatItem[] {
     const id = turn.response_id || `${view.conversation_id}-${turn.number ?? index}`
     return [
       { id: `question-${id}`, content: turn.user, isAnswer: false },
-      { id, content: turn.assistant, isAnswer: true, safetyLevel: turn.safety_level || undefined, suggestedQuestions: suggestedQuestions(turn.suggested_questions), debug: turn.debug, reasoning: turn.reasoning, fallback: turn.status === 'failed' ? turn.fallback : undefined },
+      { id, content: turn.assistant, historyTurn: turn.number ? { id: view.conversation_id, number: turn.number } : undefined, isAnswer: true, safetyLevel: turn.safety_level || undefined, suggestedQuestions: suggestedQuestions(turn.suggested_questions), debug: turn.debug, reasoning: turn.reasoning, fallback: turn.status === 'failed' ? turn.fallback : undefined },
     ]
   })
 }
@@ -32,7 +32,17 @@ interface Failure { message: string, query?: string, conversationId?: string, re
 export default function useChatflow({ authReady, signedIn, debug = false, onCompleted, historyOpen = false, authKey, historyReturn }: { historyReturn?: 'import' | 'skip' | 'cancel', authReady: boolean, signedIn: boolean, debug?: boolean, onCompleted: () => void, historyOpen?: boolean, authKey?: string }) {
   const [conversationList, setConversationList] = useState<ConversationItem[]>([])
   const [conversationId, setConversationId] = useState('-1')
+  const [policyView, setPolicyView] = useState<Pick<ConversationView, 'conversation_id' | 'policy'> | null>(null)
+  const conversationPolicy = policyView?.conversation_id === conversationId ? policyView.policy : null
   const [chatList, setChatList] = useState<DebugChatItem[]>([])
+  const firstReplyStart = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const start = firstReplyStart.current
+    const last = chatList.at(-1)
+    if (typeof requestAnimationFrame === 'undefined' || start == null || !last?.isAnswer || !last.content || last.fallback) { return }
+    firstReplyStart.current = null
+    requestAnimationFrame(() => requestAnimationFrame(() => performance.measure('xiaoan.first-message-visible', { start, end: performance.now() })))
+  }, [chatList])
   const [busy, setBusy] = useState(true)
   const [isResponding, setResponding] = useState(false)
   const debugEnabled = debug
@@ -80,8 +90,10 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
 
   const removedDuringInit = useRef(new Set<string>())
   const listRevision = useRef(0)
+  const [nextPage, setNextPage] = useState<(() => Promise<void>) | null>(null)
   async function refreshList(signal?: AbortSignal) {
     const revision = ++listRevision.current
+    setNextPage(null)
     const rows = await fetchConversations(signal, signedIn)
     if (mounted.current && !signal?.aborted && revision === listRevision.current) {
       setConversationList(rows.map(row => ({
@@ -107,7 +119,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     for (const id of new Set(ids)) {
       if (!id || signal.aborted || selection !== interaction.current) { continue }
       let view: ConversationView
-      try { view = await fetchConversationLatest(id, signal) }
+      try { view = await fetchConversationLatest(id, signal, undefined, 8) }
       catch (error) {
         if (error instanceof ChatApiError && error.status === 404) { continue }
         throw error
@@ -115,6 +127,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
       if (!view.turns.length) { continue }
       if (!signal.aborted && selection === interaction.current) {
         setConversationId(id)
+        setPolicyView({ conversation_id: id, policy: view.policy })
         setChatList(chatItems(view))
         setOlderHistory(view.next_before == null ? null : { id, before: view.next_before })
         rememberTitle(id, view.turns[0]?.user || '')
@@ -161,6 +174,9 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     setResponding(false)
     titles.current.clear()
     generatedTitles.current.clear()
+    firstReplyStart.current = null
+    setPolicyView(null)
+    setNextPage(null)
     setConversationList([])
     setConversationId('-1')
     setChatList([])
@@ -214,25 +230,32 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
             setBusy(false)
           }
           const preferredReady = openHistory(preferred, abort.signal).then(found => { if (found) { unlock() } })
+          let offset: number | null = 0
+          let loading = false
           async function loadPages() {
-            let offset: number | null = 0
-            while (offset != null && revision === listRevision.current) {
-              if (!active) { return }
-              const page = await fetchConversationPage(offset, true, abort.signal)
-              if (!active || revision !== listRevision.current) { return }
-              const items = page.items.map(row => ({ id: row.id, name: titles.current.get(row.id) || '未命名对话', inputs: null, introduction: '' }))
-              setConversationList(list => {
-                const known = new Set(list.map(item => item.id))
-                return [...list, ...items.filter(item => !known.has(item.id) && !removedDuringInit.current.has(item.id))]
-              })
-              await preferredReady
-              if (!restored) {
-                const candidates = page.items.filter(row => row.last_completed_at != null && !tried.has(row.id)).map(row => row.id)
-                candidates.forEach(id => tried.add(id))
-                if (await openHistory(candidates, abort.signal)) { unlock() }
-              }
-              offset = page.next_offset
-            }
+            if (loading) { return }
+            loading = true
+            try {
+              do {
+                if (!active || offset == null || revision !== listRevision.current) { return }
+                const page = await fetchConversationPage(offset, true, abort.signal, 30)
+                if (!active || revision !== listRevision.current) { return }
+                setConversationList(list => {
+                  const known = new Set(list.map(item => item.id))
+                  return [...list, ...page.items.filter(row => !known.has(row.id) && !removedDuringInit.current.has(row.id)).map(row => ({ id: row.id, name: titles.current.get(row.id) || '未命名对话', inputs: null, introduction: '' }))]
+                })
+                await preferredReady
+                if (!restored && interaction.current === 0) {
+                  const candidates = page.items.filter(row => row.last_completed_at != null && !tried.has(row.id)).map(row => row.id)
+                  candidates.forEach(id => tried.add(id))
+                  if (await openHistory(candidates, abort.signal)) { unlock() }
+                }
+                offset = page.next_offset
+              } while (!restored && interaction.current === 0 && offset != null)
+              if (active && revision === listRevision.current) { setNextPage(offset == null ? null : () => loadPages) }
+            } catch (error) {
+              if (active && revision === listRevision.current) { setFailure({ message: errorMessage(error) }) }
+            } finally { loading = false }
           }
           const results = await Promise.allSettled([preferredReady, loadPages()])
           if (!active) { return }
@@ -339,7 +362,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
   async function loadOlderHistory() {
     if (!olderHistory || olderHistory.id !== conversationId || !start()) { return }
     try {
-      const view = await fetchConversationLatest(conversationId, controller.current!.signal, olderHistory.before)
+      const view = await fetchConversationLatest(conversationId, controller.current!.signal, olderHistory.before, 30)
       if (!mounted.current) { return }
       setChatList(list => [...chatItems(view), ...list])
       setOlderHistory(view.next_before == null ? null : { id: conversationId, before: view.next_before })
@@ -352,9 +375,9 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     if (!start()) { return false }
     setOperation(null)
     try {
-      if (id === '-1') { setConversationId('-1'); setChatList([]); setOlderHistory(null); return true }
-      const view = await fetchConversation(id, controller.current!.signal)
-      if (mounted.current) { setConversationId(id); setChatList(chatItems(view)); setOlderHistory(null); rememberTitle(id, view.turns[0]?.user || ''); void updateModelTitle(id, false) }
+      if (id === '-1') { setConversationId('-1'); setPolicyView(null); setChatList([]); setOlderHistory(null); return true }
+      const view = await fetchConversationLatest(id, controller.current!.signal, undefined, 8)
+      if (mounted.current) { setConversationId(id); setPolicyView({ conversation_id: id, policy: view.policy }); setChatList(chatItems(view)); setOlderHistory(view.next_before == null ? null : { id, before: view.next_before }); rememberTitle(id, view.turns[0]?.user || ''); void updateModelTitle(id, false) }
       return true
     }
     catch (error) {
@@ -393,6 +416,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
       return
     }
     if (!start()) { return }
+    firstReplyStart.current = conversationId === '-1' ? performance.now() : null
     setResponding(true)
     const abort = controller.current!
     const isActive = () => mounted.current && controller.current === abort && !abort.signal.aborted
@@ -402,13 +426,14 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     let text = ''
     setOperation({ id: attemptId, conversationId, kind: 'sending' })
     cancelSend.current = () => {
+      firstReplyStart.current = null
       abort.abort()
       streamRenderer?.cancel()
       controller.current = null
       renderer.current = null
       cancelSend.current = null
       setChatList(committed)
-      setOperation({ id: attemptId, conversationId, kind: 'stopped', content: text })
+      setOperation({ id: attemptId, conversationId: id, kind: 'stopped', content: text })
       setFailure(null)
       finish()
     }
@@ -418,13 +443,6 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     let reasoning = ''
     const pendingId = `pending-${Date.now()}`
     try {
-      if (id === '-1') {
-        const created = await createConversation(abort.signal)
-        id = created.conversation_id
-        if (!isActive()) { return }
-        setConversationId(id)
-        setConversationList(list => [{ id, name: '新对话', inputs: null, introduction: '' }, ...list])
-      }
       const question: DebugChatItem = { id: `question-${pendingId}`, content: message, isAnswer: false }
       setChatList([...committed, question, { id: pendingId, content: '', isAnswer: true }])
       streamRenderer = createStreamRenderer((delta) => {
@@ -434,7 +452,15 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
       renderer.current = streamRenderer
       startedGeneration = true
       const completed = await sendChatMessage(id, message, {
-        onStart: (value) => { if (isActive()) { responseId = value } },
+        onStart: (value, newId) => {
+          if (!isActive()) { return }
+          responseId = value
+          if (newId) {
+            id = newId
+            setConversationId(id)
+            setConversationList(list => [{ id, name: '新对话', inputs: null, introduction: '' }, ...list])
+          }
+        },
         onReasoningDelta: (delta) => {
           if (!isActive()) { return }
           reasoning += delta
@@ -456,12 +482,14 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
         suggestedQuestions: suggestedQuestions(completed.suggested_questions),
         debug: completed.debug,
       }])
+      setPolicyView({ conversation_id: id, policy: completed.policy })
       setOperation({ id: attemptId, conversationId: id, kind: 'completed', content: text, responseId: completed.response_id, safetyLevel: completed.safety_level })
       if (!committed.some(item => !item.isAnswer && !item.isOpeningStatement)) { rememberTitle(id, message); void updateModelTitle(id, true) }
       onCompleted()
     }
     catch (error) {
       if (!isActive()) { return }
+      firstReplyStart.current = null
       streamRenderer?.cancel()
       const expired = error instanceof ChatApiError && error.status === 404
       const fixedFallback = error instanceof ChatApiError ? error.fallback : undefined
@@ -482,7 +510,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
         attemptId,
         message: errorMessage(error),
         query: message,
-        conversationId: expired ? undefined : id,
+        conversationId: expired || id === '-1' ? undefined : id,
         responseId: responseId || (error instanceof ChatApiError ? error.responseId : undefined),
         needsRecovery: startedGeneration && !expired && !(error instanceof ChatApiError
           && error.status === 503 && error.fallback?.can_continue === true),
@@ -497,7 +525,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
         void saveChatFailure({
           id: attemptId, conversationId: id === '-1' ? null : id,
           responseId: responseId || (error instanceof ChatApiError ? error.responseId : undefined) || null,
-          question: message, stage: startedGeneration ? 'generate_response' : 'create_conversation',
+          question: message, stage: id === '-1' ? 'create_conversation' : 'generate_response',
           status, code: code || null,
           reason: [errorMessage(error), status ? `错误状态 ${status}` : '连接中断或网络不可用', code, guard ? `输出检查：${guard}` : null].filter(Boolean).join('；'),
         }).catch(() => {
@@ -552,11 +580,12 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     finally { finish() }
   }
 
-  async function remove(ids: string[]) {
+  async function remove(ids: string[] | null) {
     if (!start()) { return }
     const removed = new Set<string>()
     try {
-      for (const id of ids) {
+      const targets = ids ?? (await fetchConversations(controller.current!.signal, signedIn)).map(row => row.id)
+      for (const id of targets) {
         try { await deleteConversation(id) }
         catch (error) {
           if (!(error instanceof ChatApiError && error.status === 404)) { throw error }
@@ -587,6 +616,8 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     reviewError,
     conversationList,
     conversationId,
+    nextPage,
+    conversationPolicy,
     chatList,
     busy,
     isResponding,
@@ -601,6 +632,6 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     retry: () => { if (failure?.query && !failure.needsRecovery) { void send(failure.query) } },
     stop: () => cancelSend.current?.(),
     remove: (id: string) => remove([id]),
-    clearAll: () => remove(conversationList.map(item => item.id)),
+    clearAll: () => remove(null),
   }
 }

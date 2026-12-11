@@ -29,6 +29,8 @@ const react = {
     }
   },
 }
+react.useLayoutEffect = react.useEffect
+react.useCallback = fn => fn
 let failSend = false
 const service = {
   ChatApiError: class extends Error {},
@@ -39,6 +41,7 @@ const service = {
   saveChatFailure: async () => {},
   sendChatMessage: async (_, __, callbacks) => {
     if (failSend) throw new Error('Interrupted response')
+    callbacks.onStart?.('r1', _ === '-1' ? 'c1' : undefined)
     callbacks.onDelta('小安的回复')
     return { response_id: 'r1', safety_level: 'normal' }
   },
@@ -213,6 +216,9 @@ for (const mode of ['saved', 'unsaved', 'expired', 'switch']) {
       if (mode === 'switch') { account = 'second'; chat.render(); await tick() }
       releasePage()
       await tick()
+      chat.render()
+      assert.deepEqual(chat.value.conversationList.map(row => row.id), [`${account}-0`])
+      await chat.value.nextPage()
       chat.render()
       assert.deepEqual(chat.value.conversationList.map(row => row.id), [`${account}-0`, `${account}-1`])
       if (mode === 'switch') assert.equal(chat.value.conversationId, 'second-0')
