@@ -9,11 +9,11 @@ import ImageGallery from '@/app/components/base/image-gallery'
 
 type IQuestionProps = Pick<IChatItem, 'id' | 'content' | 'useCurrentUserAvatar'> & {
   number?: number
-  imgSrcs?: string[]
+  files?: IChatItem['message_files']
   onDelete?: () => void
 }
 
-const Question: FC<IQuestionProps> = ({ id, number = 1, content, useCurrentUserAvatar, imgSrcs, onDelete }) => {
+const Question: FC<IQuestionProps> = ({ id, number = 1, content, useCurrentUserAvatar, files, onDelete }) => {
   const userName = ''
   return (
     <article className='flex items-start justify-end' key={id} aria-labelledby={`question-title-${id}`}>
@@ -39,8 +39,8 @@ const Question: FC<IQuestionProps> = ({ id, number = 1, content, useCurrentUserA
           <div
             className='chat-question-bubble'
           >
-            {imgSrcs && imgSrcs.length > 0 && (
-              <ImageGallery srcs={imgSrcs} />
+            {files && files.length > 0 && (
+              <ImageGallery srcs={files.map(file => file.url)} />
             )}
             <StreamdownMarkdown content={content} />
           </div>

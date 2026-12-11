@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { readHistoryState, writeHistoryState } from '../lib/auth/guest-history'
 import { summarizeConversationTitle } from '../utils/conversation-title'
 import { createStreamRenderer } from '../utils/stream-renderer'
@@ -216,7 +216,8 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
           const preferredReady = openHistory(preferred, abort.signal).then(found => { if (found) { unlock() } })
           async function loadPages() {
             let offset: number | null = 0
-            while (active && offset != null && revision === listRevision.current) {
+            while (offset != null && revision === listRevision.current) {
+              if (!active) { return }
               const page = await fetchConversationPage(offset, true, abort.signal)
               if (!active || revision !== listRevision.current) { return }
               const items = page.items.map(row => ({ id: row.id, name: titles.current.get(row.id) || '未命名对话', inputs: null, introduction: '' }))
@@ -309,12 +310,17 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     return () => abort.abort()
   }, [conversationId, isResponding, busy, signedIn, authReady])
 
-  async function review(responseId: string, value: { score: number, comment: string }) {
+  const reviewContext = useRef({ chatList, conversationId })
+  useLayoutEffect(() => {
+    reviewContext.current = { chatList, conversationId }
+  }, [chatList, conversationId])
+
+  const review = useCallback(async (responseId: string, value: { score: number, comment: string }) => {
+    const { chatList, conversationId: id } = reviewContext.current
     if (lock.current || !chatList.some(item => item.isAnswer && !item.fallback && item.id === responseId)) { throw new Error('请等待回答完成后再评价') }
-    const id = conversationId
     await saveReview(id, responseId, value)
-    if (mounted.current) { setChatList(list => list.map(item => item.id === responseId ? { ...item, userReview: value } : item)) }
-  }
+    if (mounted.current && reviewContext.current.conversationId === id) { setChatList(list => list.map(item => item.id === responseId ? { ...item, userReview: value } : item)) }
+  }, [])
 
   function start() {
     if (lock.current) { return false }
