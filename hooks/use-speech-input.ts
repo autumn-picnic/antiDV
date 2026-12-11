@@ -3,12 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { encodeSpeechWav, SPEECH_SECONDS } from '@/utils/speech-audio'
 
 export default function useSpeechInput(onTranscript: (text: string) => void, resetKey: string, disabled: boolean) {
-  const [phase, setPhase] = useState<'idle' | 'permission' | 'recording' | 'transcribing'>('idle')
+  const [phase, setPhase] = useState<'idle' | 'permission' | 'starting' | 'recording' | 'transcribing'>('idle')
   const [seconds, setSeconds] = useState(0)
   const [message, setMessage] = useState('')
   const [permissionDenied, setPermissionDenied] = useState(false)
   const permissionReady = useRef(false)
-  const held = useRef(false)
+  const starting = useRef(false)
   const recording = useRef(false)
   const generation = useRef(0)
   const active = useRef(false)
@@ -42,7 +42,7 @@ export default function useSpeechInput(onTranscript: (text: string) => void, res
   }, [])
 
   const cancel = useCallback(() => {
-    generation.current++; active.current = false; held.current = false
+    generation.current++; active.current = false; starting.current = false
     request.current?.abort(); request.current = null
     release(); chunks.current = []; samples.current = 0
     setPhase('idle'); setMessage(''); setSeconds(0)
@@ -65,7 +65,11 @@ export default function useSpeechInput(onTranscript: (text: string) => void, res
   useEffect(() => { if (disabled) { cancel() } }, [disabled, cancel])
 
   const finish = useCallback(async () => {
-    held.current = false
+    if (starting.current) {
+      cancel()
+      setMessage('录音尚未开始，请重新按住说话。')
+      return
+    }
     if (!recording.current || !active.current || !context.current) { return }
     if (samples.current < context.current.sampleRate / 10) { cancel(); setMessage('录音太短，请重新录音。'); return }
     active.current = false
@@ -105,29 +109,30 @@ export default function useSpeechInput(onTranscript: (text: string) => void, res
       setMessage('此浏览器暂不支持录音，请使用文字输入或更新浏览器。'); return
     }
     const preparationOnly = prepareOnly || !permissionReady.current
-    held.current = true
+    starting.current = !preparationOnly
     setPermissionDenied(false)
     const token = ++generation.current
-    active.current = true; setPhase('permission'); setMessage('请允许麦克风权限；取消可停止本次请求。')
+    active.current = true
+    setPhase(preparationOnly ? 'permission' : 'starting')
+    setMessage(preparationOnly ? '请允许麦克风权限；取消可停止本次请求。' : '正在启动麦克风，请保持按住。')
     try {
       // Create/resume in the user gesture for Safari and mobile autoplay policies.
       const ctx = new AudioContext(); context.current = ctx
-      const resumed = ctx.resume()
+      const resumed = ctx.resume().then(() => true, () => false)
       // Invoke directly in the press gesture to request the native browser permission.
       const mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }, video: false })
       if (token !== generation.current) { mic.getTracks().forEach(track => track.stop()); return }
-      await resumed.catch(error => { mic.getTracks().forEach(track => track.stop()); throw error })
-      if (token !== generation.current) { mic.getTracks().forEach(track => track.stop()); return }
+      stream.current = mic
+      const ready = await resumed
+      if (token !== generation.current) { return }
+      if (!ready) { throw new Error('音频设备启动失败') }
       if (preparationOnly) {
         permissionReady.current = true
-        mic.getTracks().forEach(track => track.stop())
         cancel(); setMessage(mode === 'toggle' ? '麦克风已就绪，请选择开始录音。' : '麦克风已就绪，请重新按住说话，松开后转写。'); return
       }
-      if (!held.current) { mic.getTracks().forEach(track => track.stop()); cancel(); return }
-      stream.current = mic
       await ctx.audioWorklet.addModule('/speech-recorder.worklet.js')
       if (token !== generation.current) { return }
-      if (!held.current) { cancel(); return }
+      starting.current = false
       recording.current = true
       const recorder = new AudioWorkletNode(ctx, 'speech-recorder')
       node.current = recorder; source.current = ctx.createMediaStreamSource(mic)

@@ -131,7 +131,26 @@ test('cancel stops tracks, aborts transcription and discards a late result', asy
     assert.equal(resolveFetch, undefined)
     await speech.finish()
     assert.equal(resolveFetch, undefined, 'release after permission preparation cannot send')
-    await speech.start()
+    const devices = globalThis.navigator.mediaDevices
+    const getReadyMic = devices.getUserMedia
+    let returnFirstMic
+    let firstTrackStopped = false
+    devices.getUserMedia = () => new Promise(resolve => {
+      returnFirstMic = () => resolve({ getTracks: () => [{ stop: () => { firstTrackStopped = true } }] })
+    })
+    const firstPress = speech.start()
+    await speech.finish()
+    cursor = 0
+    const retry = hook(text => received.push(text), 'c1', false)
+    assert.equal(retry.phase, 'idle', 'early release immediately allows another press')
+    assert.match(retry.message, /重新按住/)
+    devices.getUserMedia = getReadyMic
+    stopped = false
+    await retry.start()
+    returnFirstMic()
+    await firstPress
+    assert.equal(firstTrackStopped, true)
+    assert.equal(stopped, false, 'late microphone must not stop the new recording')
     // Simulate more than 100ms received from the actual worklet.
     worklet.port.onmessage({ data: new Float32Array(9600) })
     const pending = speech.finish()

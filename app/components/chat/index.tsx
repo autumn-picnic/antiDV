@@ -111,7 +111,8 @@ const Chat: FC<IChatProps> = ({
     void speech.start(false, recordingMode)
   }
   const microphoneLabel = speech.phase === 'permission' ? '等待麦克风授权'
-    : speech.phase === 'transcribing' ? '正在转写'
+    : speech.phase === 'starting' ? '正在启动麦克风'
+      : speech.phase === 'transcribing' ? '正在转写'
       : speech.phase === 'recording' ? '松开转写' : '按住说话，松开转写'
 
   const handleContentChange = (e: any) => {
@@ -214,7 +215,7 @@ const Chat: FC<IChatProps> = ({
                     aria-label={microphoneLabel}
                     title={microphoneLabel}
                     disabled={disabled || isResponding || speech.phase === 'transcribing'}
-                    aria-busy={speech.phase === 'permission' || speech.phase === 'transcribing'}
+                    aria-busy={speech.phase === 'starting' || speech.phase === 'permission' || speech.phase === 'transcribing'}
                     onPointerDown={event => {
                       if (event.button !== 0 || !event.isPrimary) { return }
                       event.preventDefault()
@@ -231,7 +232,7 @@ const Chat: FC<IChatProps> = ({
                     onKeyUp={event => {
                       if ((event.key === ' ' || event.key === 'Enter')) { event.preventDefault(); void speech.finish() }
                     }}
-                    onBlur={() => { if (speech.phase === 'recording') { speech.cancel() } }}
+                    onBlur={() => { if (speech.phase === 'starting' || speech.phase === 'recording') { speech.cancel() } }}
 
                   >
                     {speech.phase === 'recording'
@@ -262,7 +263,7 @@ const Chat: FC<IChatProps> = ({
               <p id="chat-input-help" className="sr-only">Enter 发送，Shift+Enter 换行。语音转写后，请核对文字再发送。</p>
               {speech.active && <div className="chat-speech-controls">
                 {speech.phase === 'recording' && <span className="chat-recording-time">录音中 {speech.seconds} / 55 秒</span>}
-                <button type="button" className="chat-speech-cancel" onClick={() => { speech.cancel() }}>取消{speech.phase === 'recording' ? '录音' : '转写'}</button>
+                <button type="button" className="chat-speech-cancel" onClick={() => { speech.cancel() }}>{speech.phase === 'transcribing' ? '取消转写' : speech.phase === 'permission' ? '取消请求' : '取消录音'}</button>
               </div>}
               <p className="chat-speech-status" role="status" aria-live="polite" aria-atomic="true">{speech.message}</p>
               <dialog onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation() } }} onCancel={event => { event.preventDefault(); setSpeechInfoOpen(false) }} ref={permissionDialog} className="speech-permission-dialog" aria-labelledby="speech-permission-title" aria-describedby="speech-permission-description">
