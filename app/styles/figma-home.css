@@ -314,6 +314,7 @@
 }
 
 .home-support-card {
+  background: white;
   position: relative;
   display: flex;
   align-items: center;
@@ -372,8 +373,6 @@
 .home-support-card:hover .home-support-arrow {
   color: var(--color-coral);
 }
-
-.home-support-card { background: white; }
 
 .home-support-art {
   position: absolute;
@@ -628,9 +627,6 @@
     max-width: 480px;
     width: 100%;
     justify-self: center;
-  }
-
-  .home-value-card {
     display: grid;
     grid-template-columns: min(30vw, 122px) 1fr;
   }
@@ -644,8 +640,13 @@
     max-height: min(22svh, 112px);
   }
 
-  .home-value-copy h3 { font-size: 20px; margin-bottom: 6px; }
+  .home-value-copy h3 {
+    font-size: 20px;
+    margin-bottom: 6px;
+  }
+
   .home-value-copy p { font-size: 15px; }
+
   .home-value-copy {
     padding: 18px 14px;
   }
@@ -847,6 +848,7 @@
 .figma-home {
   --page-paper: var(--color-bg);
   --header-paper: var(--color-bg);
+
   color: var(--color-text);
   background: var(--page-paper);
 }
@@ -1337,6 +1339,11 @@
 }
 
 @media (width <= 360px) {
-  .home-nav { justify-content: space-between; gap: 8px; font-size: 13px; }
+  .home-nav {
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+  }
+
   .home-support-copy h3 { flex-wrap: wrap; }
 }
