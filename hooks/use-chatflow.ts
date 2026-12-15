@@ -213,6 +213,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
         if (historyReturn) {
           const url = new URL(window.location.href)
           url.searchParams.delete('guestHistory')
+          url.searchParams.delete('loginComplete')
           window.history.replaceState(null, '', url)
           writeHistoryState('skip', null)
           if (historyReturn === 'skip') { writeHistoryState('guest', null) }

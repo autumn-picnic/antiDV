@@ -1,3 +1,4 @@
+import LoginBoundary from '@/app/components/account/login-boundary'
 import { notFound, redirect } from 'next/navigation'
 import { requireActor } from '@/lib/auth/server'
 import { AccessError } from '@/lib/auth/policy'
@@ -11,5 +12,5 @@ export default async function FeedbackPage() {
     if (error instanceof AccessError && error.status === 403) { notFound() }
     throw error
   }
-  return <FeedbackDashboard />
+  return <LoginBoundary><FeedbackDashboard /></LoginBoundary>
 }
