@@ -15,8 +15,8 @@ export interface DocTemplate {
 }
 
 export type ToolkitTemplate = DocTemplate & (
-    | { previewOnly: true }
-    | { previewOnly?: false, fields: FormField[] }
+  | { previewOnly: true }
+  | { previewOnly?: false, fields: FormField[] }
 )
 
 export const templates: ToolkitTemplate[] = [
