@@ -98,30 +98,6 @@ const LandingPage: FC = () => {
       </header>
       <HomeIntro />
 
-      <section id="questions" className="home-knowledge" aria-labelledby="knowledge-title">
-        <h2 id="knowledge-title">关于<span>家暴</span>，你可能想知道的</h2>
-        <blockquote className="home-knowledge-intro">
-          <p>家庭暴力不是家务事，是违法行为。</p>
-          <p>反对家庭暴力不是受暴者一个人的事，而需要全社会一起努力。</p>
-          <p>了解更多家暴相关知识，为了更好支持自己、支持他人。</p>
-        </blockquote>
-        <div className="home-knowledge-panel">
-          {knowledgeGroups.map(group => (
-            <div key={group.title} className="home-knowledge-group">
-              <h3>{group.title}</h3>
-              <div className="home-knowledge-grid">
-                {group.items.map(item => (
-                  <Link key={item.num} href={item.href} className="home-knowledge-link">
-                    <h4><span aria-hidden="true">{item.num}</span>{item.title}</h4>
-                    <p>{item.desc}</p>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
       <section id="support" className="home-support" aria-labelledby="support-title">
         <h2 id="support-title">小安帮你</h2>
         <div className="home-support-grid">
@@ -146,6 +122,30 @@ const LandingPage: FC = () => {
               <div className={`home-value-image home-value-image-${value.title === '安全' ? 'safety' : value.title === '信任' ? 'trust' : 'privacy'}`}><Image src={value.image} alt="" width={value.width} height={value.height} sizes="(max-width: 767px) 112px, 300px" className="home-value-art" /></div>
               <div className="home-value-copy"><h3>{value.title}</h3><p>{value.desc}</p></div>
             </article>
+          ))}
+        </div>
+      </section>
+
+      <section id="questions" className="home-knowledge" aria-labelledby="knowledge-title">
+        <h2 id="knowledge-title">关于<span>家暴</span>，你可能想知道的</h2>
+        <blockquote className="home-knowledge-intro">
+          <p>家庭暴力不是家务事，是违法行为。</p>
+          <p>反对家庭暴力不是受暴者一个人的事，而需要全社会一起努力。</p>
+          <p>了解更多家暴相关知识，为了更好支持自己、支持他人。</p>
+        </blockquote>
+        <div className="home-knowledge-panel">
+          {knowledgeGroups.map(group => (
+            <div key={group.title} className="home-knowledge-group">
+              <h3>{group.title}</h3>
+              <div className="home-knowledge-grid">
+                {group.items.map(item => (
+                  <Link key={item.num} href={item.href} className="home-knowledge-link">
+                    <h4><span aria-hidden="true">{item.num}</span>{item.title}</h4>
+                    <p>{item.desc}</p>
+                  </Link>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </section>
