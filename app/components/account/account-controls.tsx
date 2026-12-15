@@ -1,5 +1,5 @@
 'use client'
-import { useUser } from '@clerk/nextjs'
+import { useClerk, useUser } from '@clerk/nextjs'
 import Link from 'next/link'
 import { useEffect, useId, useRef, useState } from 'react'
 import { isFeedbackAdminEmail } from '@/lib/auth/policy'
@@ -7,6 +7,7 @@ import { signOutAndClear } from '@/app/components/quick-exit'
 
 export default function AccountControls({ onOpenPrivacy, onOpenMemory, onRegister, onMenuOpen, onImportGuestHistory }: { onImportGuestHistory?: () => void, onMenuOpen?: () => void, onOpenPrivacy: () => void, onOpenMemory: () => void, onRegister: () => void }) {
   const { user, isLoaded, isSignedIn } = useUser()
+  const clerk = useClerk()
   const [showAccountInfo, setShowAccountInfo] = useState(false)
   const accountInfoId = useId()
   const loginEmail = user?.primaryEmailAddress?.emailAddress || user?.emailAddresses?.[0]?.emailAddress || ''
@@ -50,10 +51,17 @@ export default function AccountControls({ onOpenPrivacy, onOpenMemory, onRegiste
       <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onOpenPrivacy() }}>隐私与保存</button>
       {isSignedIn && <>
         <button type='button' aria-expanded={showAccountInfo} aria-controls={accountInfoId} onClick={() => setShowAccountInfo(!showAccountInfo)}>账号信息</button>
-        {showAccountInfo && <dl id={accountInfoId} className='space-y-1 px-3 pb-2 text-sm'>
-          <div><dt className='text-[#80583F]'>登录邮箱</dt><dd className='break-all'>{loginEmail || '未绑定邮箱'}</dd></div>
-          <div><dt className='text-[#80583F]'>用户名</dt><dd className='break-all'>{username || '未设置用户名'}</dd></div>
-        </dl>}
+        {showAccountInfo && <div id={accountInfoId}>
+          <dl className='space-y-1 px-3 pb-2 text-sm'>
+            <div><dt className='text-[#80583F]'>登录邮箱</dt><dd className='break-all'>{loginEmail || '未绑定邮箱'}</dd></div>
+            <div><dt className='text-[#80583F]'>用户名</dt><dd className='break-all'>{username || '未设置用户名'}</dd></div>
+          </dl>
+          <button type='button' onClick={() => {
+            if (menu.current) { menu.current.open = false }
+            setShowAccountInfo(false)
+            clerk.openUserProfile({ appearance: { variables: { colorPrimary: '#80583F' } } })
+          }}>修改邮箱、用户名或密码</button>
+        </div>}
         <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onOpenMemory() }}>记忆管理</button>
         {onImportGuestHistory && <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onImportGuestHistory() }}>将本设备旧游客记录关联到账号</button>}
         {user?.publicMetadata.role === 'admin' && isFeedbackAdminEmail(user.primaryEmailAddress?.emailAddress, user.primaryEmailAddress?.verification?.status === 'verified') && <Link href="/feedback">反馈管理</Link>}
