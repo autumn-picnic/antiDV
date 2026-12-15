@@ -1,12 +1,19 @@
 'use client'
-import { SignIn, SignUp } from '@clerk/nextjs'
+import { SignIn, SignUp, useSession } from '@clerk/nextjs'
 import { useEffect, useState } from 'react'
 import { guestHistoryReturn, readHistoryState, writeHistoryState } from '@/lib/auth/guest-history'
+import { beginLogin } from '@/lib/auth/login-retention'
 
 export default function GuestHistoryAuth({ signUp = false }: { signUp?: boolean }) {
+  const { isLoaded, isSignedIn } = useSession()
+  const [remember, setRemember] = useState(false)
+  const [available, setAvailable] = useState(true)
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) { setAvailable(beginLogin(remember)) }
+  }, [isLoaded, isSignedIn, remember])
   const [skip, setSkip] = useState(false)
   useEffect(() => { setSkip(readHistoryState('skip') === '1') }, [])
-  const redirectUrl = `${guestHistoryReturn}${skip ? 'skip' : 'import'}`
+  const redirectUrl = `${guestHistoryReturn}${skip ? 'skip' : 'import'}&loginComplete=1`
   return <>
     <div className='max-w-sm text-sm text-gray-700'>
       <p>登录或注册后，此浏览器中仍可保存的游客聊天会加入你的账号。</p>
@@ -17,10 +24,17 @@ export default function GuestHistoryAuth({ signUp = false }: { signUp?: boolean 
         }} />
         这次不导入
       </label>
+      <label className='flex min-h-11 items-center gap-2'>
+        <input type='checkbox' checked={remember} aria-describedby='remember-warning'
+          onChange={event => setRemember(event.target.checked)} />
+        在此设备上保持登录（最长 7 天）
+      </label>
+      <p id='remember-warning' className='leading-6'>请勿在公共或共用设备上勾选，他人可能看到你的聊天记录。浏览器可能恢复已关闭的标签页，使用后请主动退出登录。</p>
+      {!available && <p role='alert'>请允许浏览器存储后再登录。</p>}
       <a href={`${guestHistoryReturn}cancel`} className='inline-flex min-h-11 items-center underline'>返回聊天</a>
     </div>
-    {signUp
+    {available && (signUp
       ? <SignUp forceRedirectUrl={redirectUrl} signInForceRedirectUrl={redirectUrl} />
-      : <SignIn forceRedirectUrl={redirectUrl} signUpForceRedirectUrl={redirectUrl} />}
+      : <SignIn forceRedirectUrl={redirectUrl} signUpForceRedirectUrl={redirectUrl} />)}
   </>
 }

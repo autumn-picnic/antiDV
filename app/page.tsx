@@ -1,3 +1,4 @@
+import LoginBoundary from '@/app/components/account/login-boundary'
 import type { Metadata } from 'next'
 import type { FC } from 'react'
 import React from 'react'
@@ -93,7 +94,7 @@ const LandingPage: FC = () => {
           <a href="#welcome">小安是谁</a>
           <a href="#message">有话要说</a>
         </nav>
-        <HomeAccountControls />
+        <LoginBoundary><HomeAccountControls /></LoginBoundary>
       </header>
       <HomeIntro />
 
