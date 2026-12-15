@@ -160,7 +160,7 @@ test('admin user groups count visible conversations and are paginated', async ()
     lookup = params
     return { data: [
       { id: 'user_2', unsafeMetadata: { xiaoanNickname: ' 小岛 ' }, username: null },
-      { id: 'user_1', unsafeMetadata: { xiaoanNickname: '别名' }, username: 'clerk-name' },
+      { id: 'user_1', unsafeMetadata: { xiaoanNickname: '别名' }, username: ' clerk-name ' },
     ] }
   }
   const response = await feedback.GET(req('/api/feedback?view=users&offset=50')).finally(() => {
@@ -173,7 +173,7 @@ test('admin user groups count visible conversations and are paginated', async ()
   assert.deepEqual(page.items.slice(0, 4), [
     { userId: null, displayName: null, conversationCount: 2 },
     { userId: 'user_1', displayName: 'clerk-name', conversationCount: 2 },
-    { userId: 'user_2', displayName: '小岛', conversationCount: 2 },
+    { userId: 'user_2', displayName: null, conversationCount: 2 },
     { userId: 'user_3', displayName: null, conversationCount: 2 },
   ])
   assert.equal(page.nextOffset, 100)

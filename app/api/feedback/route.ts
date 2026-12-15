@@ -16,9 +16,7 @@ async function readDisplayNames(userIds: string[]) {
     const clerk = await clerkClient()
     const { data: users } = await clerk.users.getUserList({ userId: userIds, limit: userIds.length })
     for (const user of users) {
-      const savedNickname = user.unsafeMetadata.xiaoanNickname
-      const nickname = typeof savedNickname === 'string' ? savedNickname.trim().slice(0, 40) : ''
-      const displayName = user.username?.trim() || nickname
+      const displayName = user.username?.trim()
       if (displayName) { names.set(user.id, displayName) }
     }
   }

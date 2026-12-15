@@ -114,64 +114,39 @@ test('guest avatar registration closes the menu and invokes the shared dialog wi
 })
 
 
-test('account nickname can be saved, displayed, and cleared without replacing other Clerk metadata', async () => {
-  const updates = []
+test('signed-in header shows only the Clerk username, never a nickname or first name', () => {
+  signedIn = true
+  clerkUser = { firstName: 'First', username: 'qiuyou', publicMetadata: {}, unsafeMetadata: { xiaoanNickname: '旧昵称' } }
+  const runner = mount(Controls, {})
+  const header = () => nodes(runner.tree).find(node => node.type === 'p').props.children
+  assert.equal(header(), '已登录：qiuyou')
+  assert.ok(!nodes(runner.tree).some(node => node.type === 'button' && /昵称/.test(node.props.children)))
+  clerkUser = { firstName: 'First', publicMetadata: {}, unsafeMetadata: { xiaoanNickname: '旧昵称' } }
+  runner.render()
+  assert.equal(header(), '已登录')
+})
+
+test('account info entry reveals the login email and registered username', () => {
   signedIn = true
   clerkUser = {
     firstName: 'Existing name',
-    publicMetadata: {},
-    unsafeMetadata: { other: true },
-    async reload() {},
-  }
-  mock.method(globalThis, 'fetch', async (path, request) => {
-    assert.equal(path, '/api/account/nickname')
-    assert.equal(request.method, 'POST')
-    const { nickname } = JSON.parse(request.body)
-    updates.push(nickname)
-    clerkUser.unsafeMetadata.xiaoanNickname = nickname
-    return { ok: true }
-  })
-  const runner = mount(Controls, {})
-  const submit = () => nodes(runner.tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} })
-  const changeNickname = value => { input(runner).props.onChange({ target: { value } }); runner.render() }
-  const displayedName = () => nodes(runner.tree).find(node => node.type === 'p').props.children
-  assert.equal(displayedName(), '已登录：Existing name')
-  button(runner, '设置昵称').props.onClick(); runner.render()
-  changeNickname(' 小雨 ')
-  await submit(); runner.render()
-  assert.deepEqual(updates, ['小雨'])
-  assert.equal(displayedName(), '已登录：小雨')
-  button(runner, '编辑昵称').props.onClick(); runner.render()
-  changeNickname('   ')
-  await submit(); runner.render()
-  assert.deepEqual(updates[1], '')
-  assert.equal(clerkUser.unsafeMetadata.other, true)
-  assert.equal(displayedName(), '已登录：Existing name')
-})
-
-test('failed nickname save preserves the draft and allows retry', async () => {
-  signedIn = true
-  let attempts = 0
-  clerkUser = {
+    username: 'qiuyou',
+    primaryEmailAddress: { emailAddress: 'qiuyou@example.com' },
+    emailAddresses: [{ emailAddress: 'qiuyou@example.com' }],
     publicMetadata: {},
     unsafeMetadata: {},
-    async reload() {},
   }
-  mock.method(globalThis, 'fetch', async (_path, request) => {
-    if (++attempts === 1) return { ok: false }
-    clerkUser.unsafeMetadata.xiaoanNickname = JSON.parse(request.body).nickname
-    return { ok: true }
-  })
   const runner = mount(Controls, {})
-  const submit = () => nodes(runner.tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} })
-  button(runner, '设置昵称').props.onClick(); runner.render()
-  input(runner).props.onChange({ target: { value: '小雨' } }); runner.render()
-  await submit(); runner.render()
-  assert.equal(input(runner).props.value, '小雨')
-  assert.equal(nodes(runner.tree).find(node => node.props.role === 'alert').props.children, '昵称保存失败，请重试。')
-  await submit(); runner.render()
-  assert.equal(input(runner), undefined)
-  assert.equal(clerkUser.unsafeMetadata.xiaoanNickname, '小雨')
+  const entry = button(runner, '账号信息')
+  assert.equal(entry.props['aria-expanded'], false)
+  assert.ok(!nodes(runner.tree).some(node => node.type === 'dl'))
+  entry.props.onClick(); runner.render()
+  assert.equal(button(runner, '账号信息').props['aria-expanded'], true)
+  const values = nodes(runner.tree).filter(node => node.type === 'dd').map(node => node.props.children)
+  assert.deepEqual(values, ['qiuyou@example.com', 'qiuyou'])
+  clerkUser = { publicMetadata: {}, unsafeMetadata: {} }
+  runner.render()
+  assert.deepEqual(nodes(runner.tree).filter(node => node.type === 'dd').map(node => node.props.children), ['未绑定邮箱', '未设置用户名'])
 })
 
 test('account control announces loading until Clerk confirms the login state', () => {
