@@ -1,5 +1,5 @@
 import type { FC } from 'react'
-import Link from 'next/link'
+import BackLink from '@/app/components/back-link'
 import { psychResources } from './data'
 
 export const revalidate = 86400
@@ -65,8 +65,7 @@ const PsychResourcesPage: FC = () => {
                     textAlign: 'center',
                 }}
             >
-                <Link
-                    href="/"
+                <BackLink
                     style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -77,9 +76,7 @@ const PsychResourcesPage: FC = () => {
                         marginBottom: 32,
                         minHeight: 44,
                     }}
-                >
-                    ← 首页
-                </Link>
+                />
                 <h1
                     style={{
                         fontFamily: "'Noto Serif SC', serif",

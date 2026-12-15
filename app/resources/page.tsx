@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import BackLink from '@/app/components/back-link'
 import { categories } from './data'
 
 const visibleCategories = categories
@@ -53,9 +53,7 @@ export default function ResourcesPage() {
         position: 'relative',
         background: '#FBF8F4',
       }}>
-        <Link href="/" style={{ color: '#E8A87C', textDecoration: 'none', fontSize: 14 }} aria-label="返回首页">
-          ← 返回首页
-        </Link>
+        <BackLink style={{ color: '#E8A87C', textDecoration: 'none', fontSize: 14 }} />
         <span style={{
           position: 'absolute',
           left: '50%',

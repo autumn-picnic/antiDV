@@ -595,7 +595,7 @@ test('fixed support renders its full reply and three resource cards without repe
   assert.match(html, /求助热线12338/)
   assert.match(html, /aria-label="求助资源包"/)
   assert.equal((html.match(/<a /g) || []).length, 3)
-  assert.match(html, /\/resources#lgbtq/)
+  assert.match(html, /\/resources\?from=chat#lgbtq/)
   assert.match(html, /rayincare.org\/assistance/)
   assert.doesNotMatch(html, /合成敏感原消息|<details/)
 })
