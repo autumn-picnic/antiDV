@@ -65,7 +65,7 @@ export default function DocsToolkitPage() {
                     margin: '0 auto 16px',
                     lineHeight: 1.7,
                 }}>
-                    填写关键信息，即可生成规范文档
+                    查看文书样本，或填写信息生成文档
                 </p>
                 <p style={{
                     fontSize: 13,
@@ -74,7 +74,7 @@ export default function DocsToolkitPage() {
                     margin: '0 auto',
                     lineHeight: 1.6,
                 }}>
-                    所有信息仅在您的设备上处理，不会上传至服务器
+                    下载文件可能会在设备上留下记录
                 </p>
             </header>
 
@@ -113,7 +113,7 @@ export default function DocsToolkitPage() {
                                     fontWeight: 500,
                                     float: 'right',
                                 }}>
-                                    开始填写 →
+                                    {t.previewOnly ? '查看模板' : '开始填写'} →
                                 </span>
                             </div>
                         </Link>

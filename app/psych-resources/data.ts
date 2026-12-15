@@ -177,10 +177,10 @@ export const psychResources: PsychResourceCategory[] = [
             },
             {
                 title: '家庭暴力告诫书模板',
-                description: '了解公安机关告诫书的内容结构，填写家暴记录和证据线索后生成参考文档。',
+                description: '查看或下载告诫书原图，了解家暴事实、证据和送达情况的记录方式。',
                 type: 'guide',
                 url: '/docs-toolkit/admonishment-letter',
-                tags: ['告诫书', '法律', '填写模板'],
+                tags: ['告诫书', '法律', '查看模板'],
             },
             {
                 title: '反家庭暴力典型案例发布会答记者问',

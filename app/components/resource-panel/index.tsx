@@ -27,7 +27,7 @@ const ALL_RESOURCES: ResourceItem[] = [
     {
         id: 'docs-toolkit',
         title: '文档工具库',
-        desc: '人身保护令、告诫书等法律文书模板，填写即生成。',
+        desc: '查看告诫书样本，或填写生成人身安全保护令申请书。',
         href: '/docs-toolkit',
         tags: ['文书', '法律'],
         keywords: ['法律', '文书', '保护令', '告诫书', '起诉', '离婚', '证据', '法院', '申请', '诉讼', '模板', '文件', '维权'],

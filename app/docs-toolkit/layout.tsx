@@ -8,11 +8,11 @@ export const metadata: Metadata = {
         canonical: 'https://anti-dv.vercel.app/docs-toolkit',
     },
     description:
-        '人身安全保护令申请书、家庭暴力告诫书、报警笔录辅助模板——填写关键信息即可生成规范文档，所有信息仅在您的设备上处理。',
+        '查看家庭暴力告诫书样本，填写生成人身安全保护令申请书或报警笔录辅助文档。',
     openGraph: {
         title: '文档工具库 — 小安反家暴助手',
         description:
-            '人身安全保护令、告诫书等法律文书模板，填写即生成，无需上传数据。',
+            '查看家庭暴力告诫书样本，填写生成人身安全保护令申请书或报警笔录辅助文档。',
         url: 'https://anti-dv.vercel.app/docs-toolkit',
     },
 }

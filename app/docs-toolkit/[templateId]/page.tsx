@@ -14,7 +14,7 @@ export default function TemplateFormPage() {
     const [generating, setGenerating] = useState(false)
     const [error, setError] = useState('')
 
-    if (!template) {
+    if (!template || template.previewOnly) {
         return (
             <div style={{ minHeight: '100vh', background: 'var(--color-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <div style={{ textAlign: 'center' }}>
@@ -27,7 +27,7 @@ export default function TemplateFormPage() {
         )
     }
 
-    const localOnly = templateId === 'protection-order' || templateId === 'admonishment-letter'
+    const localOnly = templateId === 'protection-order'
 
     const handleChange = (key: string, value: string) => {
         setFormData(prev => ({ ...prev, [key]: value }))

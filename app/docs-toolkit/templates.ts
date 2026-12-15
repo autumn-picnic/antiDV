@@ -12,10 +12,14 @@ export interface DocTemplate {
     name: string
     icon: string
     description: string
-    fields: FormField[]
 }
 
-export const templates: DocTemplate[] = [
+export type ToolkitTemplate = DocTemplate & (
+    | { previewOnly: true }
+    | { previewOnly?: false, fields: FormField[] }
+)
+
+export const templates: ToolkitTemplate[] = [
     {
         id: 'protection-order',
         name: '人身安全保护令申请书',
@@ -44,23 +48,8 @@ export const templates: DocTemplate[] = [
         id: 'admonishment-letter',
         name: '家庭暴力告诫书',
         icon: '📜',
-        description: '家庭暴力告诫书模版，由公安机关出具。可直接下载空白模板，也可按需填写，便于了解告诫书内容或提前准备材料。',
-        fields: [
-            { key: 'caseNumber', label: '告诫书文号', type: 'text', required: false, placeholder: '例如：公（ ）告诫字[2026]XX号' },
-            { key: 'respondentName', label: '被告诫人姓名', type: 'text', required: false, placeholder: '施暴者真实姓名' },
-            { key: 'respondentGender', label: '被告诫人性别', type: 'select', required: false, placeholder: '请选择', options: ['男', '女'] },
-            { key: 'respondentAge', label: '被告诫人年龄', type: 'text', required: false, placeholder: '例如：35' },
-            { key: 'respondentBirthDate', label: '被告诫人出生日期', type: 'date', required: false, placeholder: '' },
-            { key: 'respondentIdType', label: '身份证件种类', type: 'text', required: false, placeholder: '例如：居民身份证' },
-            { key: 'respondentIdNumber', label: '身份证件号码', type: 'text', required: false, placeholder: '18位身份证号码' },
-            { key: 'respondentHukou', label: '户籍所在地', type: 'text', required: false, placeholder: '户籍地址' },
-            { key: 'respondentAddress', label: '现住址', type: 'text', required: false, placeholder: '当前居住地址' },
-            { key: 'respondentWorkplace', label: '工作单位', type: 'text', required: false, placeholder: '如知晓请填写' },
-            { key: 'violenceRecord', label: '实施家庭暴力记录', type: 'textarea', required: false, placeholder: '请详细记录家庭暴力行为的时间、地点、方式、经过等' },
-            { key: 'evidence', label: '证据', type: 'textarea', required: false, placeholder: '如有报警记录、伤情照片、医院诊断书、证人证言等证据，请在此说明' },
-            { key: 'policeOrgan', label: '公安机关名称', type: 'text', required: false, placeholder: '例如：XX市公安局XX分局' },
-            { key: 'issueDate', label: '出具日期', type: 'date', required: false, placeholder: '' },
-        ],
+        description: '查看或下载家庭暴力告诫书样本，了解公安机关如何记录家暴事实、证据和送达情况。',
+        previewOnly: true,
     },
     {
         id: 'police-report-aid',
