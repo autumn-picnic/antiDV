@@ -5,6 +5,7 @@ import cn from 'classnames'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import Textarea from 'rc-textarea'
+import PrivacySummary from "../privacy/privacy-summary"
 import Answer from './answer'
 import Question from './question'
 import type { FeedbackFunc } from './type'
@@ -37,7 +38,6 @@ export interface IChatProps {
   inputRight?: number
   onComposerResize?: (height: number) => void
   privacyControls?: React.ReactNode
-  onOpenPrivacy?: () => void
   debugEnabled?: boolean
   speechInfoKey?: number
   composerTarget?: HTMLElement | null
@@ -63,7 +63,6 @@ const Chat: FC<IChatProps> = ({
   debugEnabled,
   onComposerResize,
   privacyControls,
-  onOpenPrivacy,
   speechInfoKey = 0,
   composerTarget,
   speechResetKey = '',
@@ -280,7 +279,7 @@ const Chat: FC<IChatProps> = ({
               <div className="chat-composer-footer">
                 <p className="chat-disclaimer">小安是AI助手，回答可能有误。</p>
                 {SHOW_SAFETY_PACK_ENTRY && <a href="/safety-pack">查看安全包</a>}
-                <button type="button" disabled={disabled || isResponding} onClick={onOpenPrivacy}>隐私说明</button>
+                <PrivacySummary />
               </div>
               <div className="chat-privacy-dialog-host">{privacyControls}</div>
             </div>
