@@ -36,11 +36,11 @@ export default function AccountControls({ onOpenReading, onOpenPrivacy, onOpenMe
       event.currentTarget.querySelector('summary')?.focus()
     }
   }}>
-    <summary aria-label={isSignedIn ? '账号菜单' : '账号菜单：登录或注册'}>
+    <summary aria-label="我的中心">
       {isSignedIn && user?.imageUrl
         ? <img src={user.imageUrl} alt="" width={32} height={32} />
         : <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" /></svg>}
-      <span>{isSignedIn ? '账号' : '登录'}</span>
+      <span>我的中心</span>
     </summary>
     <div className="chat-account-popover">
       <p className="break-all">{isSignedIn ? `已登录${username ? `：${username}` : ''}` : '正在以游客身份聊天'}</p>
@@ -48,6 +48,15 @@ export default function AccountControls({ onOpenReading, onOpenPrivacy, onOpenMe
         if (menu.current) { menu.current.open = false }
         onRegister()
       }}>注册 / 登录</button>}
+      <button type="button" aria-haspopup="dialog" onClick={() => {
+        if (menu.current) {
+          menu.current.open = false
+          menu.current.querySelector('summary')?.focus()
+        }
+        if (!isSignedIn) { return onRegister() }
+        setShowAccountInfo(false)
+        clerk.openUserProfile({ appearance: { variables: { colorPrimary: '#80583F' } } })
+      }}>账号管理</button>
       {onOpenReading && <button type="button" aria-haspopup="dialog" onClick={() => {
         if (menu.current) {
           menu.current.open = false
@@ -63,11 +72,6 @@ export default function AccountControls({ onOpenReading, onOpenPrivacy, onOpenMe
             <div><dt className='text-[#80583F]'>登录邮箱</dt><dd className='break-all'>{loginEmail || '未绑定邮箱'}</dd></div>
             <div><dt className='text-[#80583F]'>用户名</dt><dd className='break-all'>{username || '未设置用户名'}</dd></div>
           </dl>
-          <button type='button' onClick={() => {
-            if (menu.current) { menu.current.open = false }
-            setShowAccountInfo(false)
-            clerk.openUserProfile({ appearance: { variables: { colorPrimary: '#80583F' } } })
-          }}>修改邮箱、用户名或密码</button>
         </div>}
         <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onOpenMemory() }}>记忆管理</button>
         {onImportGuestHistory && <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onImportGuestHistory() }}>将本设备旧游客记录关联到账号</button>}

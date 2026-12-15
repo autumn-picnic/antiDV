@@ -1,4 +1,4 @@
-import LoginBoundary from '@/app/components/account/login-boundary'
+import HomeHeader from './components/home-header'
 import type { Metadata } from 'next'
 import type { FC } from 'react'
 import React from 'react'
@@ -9,7 +9,6 @@ import { ChevronDoubleUpIcon } from '@heroicons/react/24/outline'
 import { brandAssets } from '@/config/brand-assets'
 import './styles/figma-home.css'
 import HomeIntro from '@/app/components/home-carousel'
-import HomeAccountControls from '@/app/components/account/home-account-controls'
 
 export const metadata: Metadata = {
   title: {
@@ -84,18 +83,7 @@ const LandingPage: FC = () => {
     >
       <style dangerouslySetInnerHTML={{ __html: reducedMotionStyle }} />
 
-      <header className="home-header">
-        <Link href="/" className="home-brand" aria-label="小安首页">
-          <Image src="/xiaoan-mark.svg" width={40} height={40} alt="" />
-        </Link>
-        <nav aria-label="主导航" className="home-nav">
-          <a href="#support">小安帮你</a>
-          <a href="#questions">关于家暴</a>
-          <a href="#welcome">小安是谁</a>
-          <a href="#message">有话要说</a>
-        </nav>
-        <LoginBoundary><HomeAccountControls /></LoginBoundary>
-      </header>
+      <HomeHeader />
       <HomeIntro />
 
       <section id="support" className="home-support" aria-labelledby="support-title">

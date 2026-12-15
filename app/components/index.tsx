@@ -188,7 +188,6 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
                 onStop={stop}
                 disabled={busy || Boolean(failure?.needsRecovery)}
                 checkCanSend={checkCanSend}
-                onOpenPrivacy={() => void openPrivacy()}
                 privacyControls={<PrivacyControls
                   key={isSignedIn ? 'account' : 'guest'}
                   open={privacyOpen}

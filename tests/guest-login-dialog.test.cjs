@@ -107,10 +107,13 @@ test('failed save stays in the dialog, preserves the selection and supports retr
 test('guest avatar registration closes the menu and invokes the shared dialog without a Clerk link', () => {
   let opened = 0
   const runner = mount(Controls, { onOpenPrivacy() {}, onOpenMemory() {}, onRegister() { opened++ } })
-  assert(nodes(runner.tree).some(node => node.type === 'summary' && node.props['aria-label'] === '账号菜单：登录或注册'))
+  assert(nodes(runner.tree).some(node => node.type === 'summary' && node.props['aria-label'] === '我的中心'))
   assert(!nodes(runner.tree).some(node => node.props.href === '/sign-up' || node.props.href === '/sign-in'))
   button(runner, '注册 / 登录').props.onClick({ currentTarget: { closest: () => ({ removeAttribute() {} }) } })
   assert.equal(opened, 1)
+  button(runner, '账号管理').props.onClick()
+  assert.equal(opened, 2)
+  assert.equal(profileOpens.length, 0)
 })
 
 
@@ -137,6 +140,7 @@ test('account info entry reveals the login email and registered username', () =>
     unsafeMetadata: {},
   }
   const runner = mount(Controls, {})
+  assert.equal(button(runner, '账号管理').props['aria-haspopup'], 'dialog')
   const entry = button(runner, '账号信息')
   assert.equal(entry.props['aria-expanded'], false)
   assert.ok(!nodes(runner.tree).some(node => node.type === 'dl'))
@@ -144,7 +148,7 @@ test('account info entry reveals the login email and registered username', () =>
   assert.equal(button(runner, '账号信息').props['aria-expanded'], true)
   const values = nodes(runner.tree).filter(node => node.type === 'dd').map(node => node.props.children)
   assert.deepEqual(values, ['qiuyou@example.com', 'qiuyou'])
-  button(runner, '修改邮箱、用户名或密码').props.onClick(); runner.render()
+  button(runner, '账号管理').props.onClick(); runner.render()
   assert.equal(profileOpens.length, 1)
   assert.equal(button(runner, '账号信息').props['aria-expanded'], false)
   entry.props.onClick(); runner.render()
@@ -163,9 +167,9 @@ test('account control announces loading until Clerk confirms the login state', (
 
   loaded = true
   runner.render()
-  assert.ok(nodes(runner.tree).some(node => node.props?.children === '登录'))
+  assert.ok(nodes(runner.tree).some(node => node.props?.children === '我的中心'))
 
   signedIn = true
   runner.render()
-  assert.ok(nodes(runner.tree).some(node => node.props?.children === '账号'))
+  assert.ok(nodes(runner.tree).some(node => node.props?.children === '我的中心'))
 })
