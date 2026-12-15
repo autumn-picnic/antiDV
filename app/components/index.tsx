@@ -1,6 +1,6 @@
 'use client'
 import type { FC } from 'react'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
 import useGuestLoginPrompt from '@/hooks/use-guest-login-prompt'
 import GuestLoginPrompt from '@/app/components/account/guest-login-prompt'
@@ -38,8 +38,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
   const conversationName = conversationList.find(item => item.id === currConversationId)?.name || '和小安聊聊'
   const chatListDomRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLElement>(null)
-  const previousChat = useRef<{ id: string, first?: string, last?: string, height: number } | null>(null)
-  const followLatest = useRef(true)
+  const previousChat = useRef<{ id: string, first?: string, last?: string, attempt?: string, height: number, anchor: number } | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const [fullAnnouncement, setFullAnnouncement] = useState('')
   const notified = useRef('')
@@ -52,20 +51,45 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
     setLocaleOnClient(APP_INFO.default_language, true)
   }, [])
 
-  useEffect(() => {
+  const first = chatList[0]?.id
+  const last = chatList.at(-1)?.id
+  const attempt = operation?.kind === 'stopped' ? undefined : operation?.id
+  useLayoutEffect(() => {
     const element = scrollRef.current
-    if (!element || !chatList.some(item => !item.isOpeningStatement)) { previousChat.current = null; return }
+    const content = chatListDomRef.current
+    if (!element || !content) { return }
     const previous = previousChat.current
-    const first = chatList[0]?.id
-    const last = chatList.at(-1)?.id
-    if (previous?.id === currConversationId && previous.last === last && previous.first !== first) {
-      element.scrollTop += element.scrollHeight - previous.height
+    const question = content.querySelector<HTMLElement>('#chat-content > [data-question]:nth-last-child(2)')
+    if (!question || !attempt) {
+      content.style.minHeight = ''
+      if (!content.querySelector('#chat-content > article')) { previousChat.current = null; return }
     }
-    else if (!previous || previous.id !== currConversationId || followLatest.current) {
+
+    // Leave room for the reply even while only the waiting indicator is visible.
+    let anchor = 0
+    if (question && attempt) {
+      const rect = question.getBoundingClientRect()
+      const top = rect.top - content.getBoundingClientRect().top
+      // For very long questions keep the end of the question and the reply in view.
+      anchor = Math.max(0, top - 16, top + rect.height - element.clientHeight * 0.4)
+      content.style.minHeight = `calc(100% + ${anchor}px)`
+    }
+    if (attempt && question) {
+      if (previous?.attempt !== attempt || Math.abs(element.scrollTop - previous.anchor) < 2) {
+        element.scrollTop = anchor
+      }
+      else if (previous.first !== first && previous.last === last) {
+        element.scrollTop += anchor - previous.anchor
+      }
+    }
+    else if (!previous || previous.id !== currConversationId) {
       element.scrollTop = element.scrollHeight
     }
-    previousChat.current = { id: currConversationId, first, last, height: element.scrollHeight }
-  }, [chatList, currConversationId, isResponding, operation])
+    else if (previous.last === last && previous.first !== first) {
+      element.scrollTop += element.scrollHeight - previous.height
+    }
+    previousChat.current = { id: currConversationId, first, last, attempt, anchor, height: element.scrollHeight }
+  }, [first, last, currConversationId, attempt])
 
   useEffect(() => {
     if (!operation) { setFullAnnouncement(''); return }
@@ -106,7 +130,6 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
     const selected = await selectConversation(id)
     if (!selected) { return }
     setDrawer(null)
-    followLatest.current = true
     setFullAnnouncement('')
     setAnnouncement(id === '-1' ? '已建立新对话。' : `已切换到${conversationList.find(item => item.id === id)?.name || '历史对话'}。`)
     requestAnimationFrame(() => {
@@ -144,13 +167,6 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
         <div className='flex min-w-0 flex-1 overflow-hidden'>
           <div className="chat-center-column">
           <main ref={scrollRef} className='chat-scroll-area flex min-w-0 flex-1 flex-col overflow-y-auto'
-            onScroll={event => {
-              const element = event.currentTarget
-              followLatest.current = element.scrollHeight - element.scrollTop - element.clientHeight <= 80
-            }}
-            onFocusCapture={event => {
-              if ((event.target as HTMLElement).closest('#chat-content article')) { followLatest.current = false }
-            }}
             style={{ scrollPaddingBottom: 24 }}>
 
             <h1 id="conversation-title" tabIndex={-1} className="sr-only">{conversationName}</h1>

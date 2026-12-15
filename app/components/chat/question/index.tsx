@@ -16,7 +16,7 @@ type IQuestionProps = Pick<IChatItem, 'id' | 'content' | 'useCurrentUserAvatar'>
 const Question: FC<IQuestionProps> = ({ id, number = 1, content, useCurrentUserAvatar, files, onDelete }) => {
   const userName = ''
   return (
-    <article className='flex items-start justify-end' key={id} aria-labelledby={`question-title-${id}`}>
+    <article data-question className='flex items-start justify-end' key={id} aria-labelledby={`question-title-${id}`}>
       <h2 id={`question-title-${id}`} className='sr-only'>你，第 {number} 条消息</h2>
       <div className="min-w-0 max-w-[85%]">
         <div className={`${s.question} relative text-sm text-gray-900 group`}>
