@@ -8,6 +8,7 @@ import AnalysisConsentCompletion from '@/app/components/account/analysis-consent
 import StreamdownMarkdown from '@/app/components/base/streamdown-markdown'
 import Sidebar from '@/app/components/sidebar'
 import Header from '@/app/components/header'
+import ReadingSettings, { useReadingSettings } from '@/app/components/chat/reading-settings'
 import ChatDrawer from '@/app/components/chat/drawer'
 import Chat from '@/app/components/chat'
 import ResourcePanel from '@/app/components/resource-panel'
@@ -29,7 +30,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
   const { user, isLoaded, isSignedIn } = useUser()
   const automaticDebug = Boolean(isSignedIn && isFeedbackAdminEmail(user?.primaryEmailAddress?.emailAddress, user?.primaryEmailAddress?.verification?.status === 'verified'))
   const guestPrompt = useGuestLoginPrompt(Boolean(isSignedIn))
-  const [drawer, setDrawer] = useState<'history' | 'resources' | null>(null)
+  const [drawer, setDrawer] = useState<'history' | 'resources' | 'reading' | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const [memoryOpen, setMemoryOpen] = useState(false)
   const [privacyOpen, setPrivacyOpen] = useState(false)
@@ -39,6 +40,8 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
   const chatListDomRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLElement>(null)
   const previousChat = useRef<{ id: string, first?: string, last?: string, attempt?: string, height: number, anchor: number } | null>(null)
+  const reading = useReadingSettings()
+  const { fontSize, lineHeight } = reading.preferences
   const [announcement, setAnnouncement] = useState('')
   const [fullAnnouncement, setFullAnnouncement] = useState('')
   const notified = useRef('')
@@ -89,7 +92,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
       element.scrollTop += element.scrollHeight - previous.height
     }
     previousChat.current = { id: currConversationId, first, last, attempt, anchor, height: element.scrollHeight }
-  }, [first, last, currConversationId, attempt])
+  }, [first, last, currConversationId, attempt, fontSize, lineHeight])
 
   useEffect(() => {
     if (!operation) { setFullAnnouncement(''); return }
@@ -140,7 +143,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
   const accumulatedAIText = useMemo(() => chatList.filter(item => item.isAnswer && !item.fallback).map(item => item.content).join(' '), [chatList])
 
   return (
-    <div className='figma-chat-shell'>
+    <div className='figma-chat-shell' style={{ '--chat-font-size': `${Number(fontSize) / 16}rem`, '--chat-line-height': lineHeight } as React.CSSProperties}>
       <div className="chat-skip-links"><a href="#chat-content">跳到对话内容</a><a href="#chat-input">跳到输入框</a></div>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only"><span key={`${operation?.id}:${operation?.kind}:${announcement}`}>{announcement}</span></div>
       <div aria-live="polite" aria-atomic="true" className="sr-only">{fullAnnouncement}</div>
@@ -153,7 +156,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
         onShowResourcePanel={() => setDrawer(value => value === 'resources' ? null : 'resources')}
         onCreateNewChat={() => void handleConversationIdChange('-1')}
         hasSetInputs
-        accountControls={<AccountControls onImportGuestHistory={() => void retryHistoryImport(false)} onMenuOpen={() => setDrawer(null)} onRegister={guestPrompt.open} onOpenPrivacy={() => { setMemoryOpen(false); void openPrivacy() }} onOpenMemory={() => { setPrivacyOpen(false); setMemoryOpen(true) }} />}
+        accountControls={<AccountControls onOpenReading={() => setDrawer('reading')} onImportGuestHistory={() => void retryHistoryImport(false)} onMenuOpen={() => setDrawer(null)} onRegister={guestPrompt.open} onOpenPrivacy={() => { setMemoryOpen(false); void openPrivacy() }} onOpenMemory={() => { setPrivacyOpen(false); setMemoryOpen(true) }} />}
 
       />
       {isLoaded && isSignedIn && <AnalysisConsentCompletion key={user?.id} />}
@@ -222,6 +225,9 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
           </div>
         </div>
       </div>
+      {drawer === 'reading' && <ChatDrawer id="chat-reading-drawer" label="聊天设置" side="right" onClose={() => setDrawer(null)}>
+        <ReadingSettings {...reading} />
+      </ChatDrawer>}
       {drawer === 'history' && <ChatDrawer id="chat-history-drawer" label="历史对话" side="left" onClose={() => setDrawer(null)}>
         <Sidebar loadMore={nextPage} list={conversationList} currentId={currConversationId} onCurrentIdChange={handleConversationIdChange}
           onDeleteConversation={handleDeleteConversation} onClearAll={handleClearAll} disabled={busy}

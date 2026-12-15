@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { isFeedbackAdminEmail } from '@/lib/auth/policy'
 import { signOutAndClear } from '@/app/components/quick-exit'
 
-export default function AccountControls({ onOpenPrivacy, onOpenMemory, onRegister, onMenuOpen, onImportGuestHistory }: { onImportGuestHistory?: () => void, onMenuOpen?: () => void, onOpenPrivacy: () => void, onOpenMemory: () => void, onRegister: () => void }) {
+export default function AccountControls({ onOpenReading, onOpenPrivacy, onOpenMemory, onRegister, onMenuOpen, onImportGuestHistory }: { onOpenReading?: () => void, onImportGuestHistory?: () => void, onMenuOpen?: () => void, onOpenPrivacy: () => void, onOpenMemory: () => void, onRegister: () => void }) {
   const { user, isLoaded, isSignedIn } = useUser()
   const clerk = useClerk()
   const [showAccountInfo, setShowAccountInfo] = useState(false)
@@ -48,6 +48,13 @@ export default function AccountControls({ onOpenPrivacy, onOpenMemory, onRegiste
         if (menu.current) { menu.current.open = false }
         onRegister()
       }}>注册 / 登录</button>}
+      {onOpenReading && <button type="button" aria-haspopup="dialog" onClick={() => {
+        if (menu.current) {
+          menu.current.open = false
+          menu.current.querySelector('summary')?.focus()
+        }
+        onOpenReading()
+      }}>聊天设置</button>}
       <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onOpenPrivacy() }}>隐私与保存</button>
       {isSignedIn && <>
         <button type='button' aria-expanded={showAccountInfo} aria-controls={accountInfoId} onClick={() => setShowAccountInfo(!showAccountInfo)}>账号信息</button>

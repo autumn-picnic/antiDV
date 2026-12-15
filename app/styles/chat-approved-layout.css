@@ -139,3 +139,23 @@
 .figma-chat-shell .chat-starters button:hover { background: var(--color-peach); }
 .figma-chat-shell .chat-starters button { color: var(--color-text-muted); }
 .figma-chat-shell .chat-composer:focus-within { outline-color: var(--color-link); }
+
+.figma-chat-shell .chat-scroll-area { overflow-anchor: none; }
+.figma-chat-shell .chat-scroll-area .streamdown-markdown,
+.figma-chat-shell .chat-answer-bubble > p,
+.chat-reading-settings p { font-size: var(--chat-font-size); line-height: var(--chat-line-height); }
+.figma-chat-shell .chat-composer textarea#chat-input { font-size: max(16px, var(--chat-font-size)); line-height: 1.5; }
+.chat-reading-settings { padding: 20px 20px max(16px, env(safe-area-inset-bottom)); overflow-y: auto; }
+.chat-reading-settings fieldset { min-width: 0; margin: 0 0 24px; padding: 0; border: 0; }
+.chat-reading-settings legend, .chat-reading-settings h3 { margin-bottom: 10px; font-size: 16px; font-weight: 600; }
+.chat-reading-options { display: flex; gap: 8px; }
+.chat-reading-options label { position: relative; flex: 1; cursor: pointer; }
+.chat-reading-options input { position: absolute; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.chat-reading-options span { display: grid; place-items: center; min-height: 44px; background: white; border: 1px solid var(--color-border); border-radius: 12px; }
+.chat-reading-options input:checked + span { color: var(--color-link); background: var(--color-peach); border-color: currentColor; font-weight: 600; }
+.chat-reading-options input:focus-visible + span { outline: 2px solid var(--color-link); outline-offset: 2px; }
+.chat-reading-settings p { padding: 16px; background: white; border: 1px solid var(--color-border); border-radius: 4px 22px 22px; color: #2c2520; }
+.chat-reading-settings button { display: block; margin: 16px auto 0; min-height: 44px; color: var(--color-link); }
+@media (max-width: 680px) {
+  #chat-reading-drawer { top: auto; width: 100%; max-height: 100%; border-radius: 22px 22px 0 0; animation: none; }
+}
