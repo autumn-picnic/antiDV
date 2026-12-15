@@ -175,12 +175,12 @@ const Chat: FC<IChatProps> = ({
 
   const isWelcome = !chatList.some(item => !item.isOpeningStatement)
   const starterQuestions = [
-    '我遇到的这些算家暴吗',
-    '怎么让我现在安全一点',
-    '报警保护令具体怎么办',
-    '我该留下哪些证据',
-    '我还没想离开但很难受',
-    '离开了之后怎么办',
+    '这些算家暴吗',
+    '我现在怎么才能安全一点',
+    '想报警或申请保护令，怎么做',
+    '证据要怎么留',
+    '我不想走，但真的很难受',
+    '身边亲友遇到家暴怎么办？',
   ]
 
   const composer = (
@@ -293,8 +293,8 @@ const Chat: FC<IChatProps> = ({
       {isWelcome && (
         <section className="chat-welcome" aria-labelledby="chat-welcome-title">
           <AppIcon size="hero" rounded className="chat-welcome-avatar" />
-          <h2 id="chat-welcome-title">从你想说的地方开始</h2>
-          <p>这里不用急着找到答案。<br />你可以慢慢说，也可以先看看。</p>
+          <h2 id="chat-welcome-title">你好，我是反家暴助手小安。</h2>
+          <p>想知道家暴后怎么维权，想让自己更安全，或者只是想有人陪陪你，都可以跟我说说。</p>
         </section>
       )}
               {isWelcome && <div className="chat-starters" aria-label="可以从这些话题开始">
