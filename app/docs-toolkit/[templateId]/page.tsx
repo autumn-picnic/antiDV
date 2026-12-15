@@ -27,6 +27,8 @@ export default function TemplateFormPage() {
         )
     }
 
+    const localOnly = templateId === 'protection-order' || templateId === 'admonishment-letter'
+
     const handleChange = (key: string, value: string) => {
         setFormData(prev => ({ ...prev, [key]: value }))
         setError('')
@@ -44,17 +46,23 @@ export default function TemplateFormPage() {
         setError('')
 
         try {
-            const res = await fetch('/api/generate-doc', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ templateId: template.id, fields: formData }),
-            })
+            let blob: Blob
+            if (localOnly) {
+                const { generateLegalDocument } = await import('../legal-documents')
+                blob = await generateLegalDocument(templateId, formData)
+            } else {
+                const res = await fetch('/api/generate-doc', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ templateId: template.id, fields: formData }),
+                })
 
-            if (!res.ok) {
-                throw new Error('生成文档失败，请重试')
+                if (!res.ok) {
+                    throw new Error('生成文档失败，请重试')
+                }
+
+                blob = await res.blob()
             }
-
-            const blob = await res.blob()
             const url = URL.createObjectURL(blob)
             const a = document.createElement('a')
             a.href = url
@@ -108,6 +116,18 @@ export default function TemplateFormPage() {
                         {template.description}
                     </p>
                 </div>
+
+                {localOnly && (
+                    <aside style={{
+                        marginBottom: 20, padding: '14px 18px', borderRadius: 8,
+                        background: '#F0F8F4', border: '1px solid #C8E0D4',
+                        color: '#315B47', fontSize: 15, lineHeight: 1.7,
+                    }}>
+                        <strong>所有项目均为选填，可直接下载空白模板。</strong>
+                        <p>文档在您设备的浏览器中生成，您填写的信息不会上传至数据库。</p>
+                        <p>下载文件可能会在设备上留下记录。请勿在与他人共用的设备上填写或下载。</p>
+                    </aside>
+                )}
 
                 {/* Form */}
                 <div style={{
@@ -232,23 +252,24 @@ export default function TemplateFormPage() {
                     </button>
                 </div>
 
-                {/* Privacy Notice */}
-                <div style={{
-                    marginTop: 24,
-                    padding: '14px 18px',
-                    background: '#F0F8F4',
-                    borderRadius: 8,
-                    border: '1px solid #C8E0D4',
-                }}>
-                    <p style={{
-                        fontFamily: "'Noto Sans SC', sans-serif",
-                        fontSize: 13,
-                        color: '#5A8A6E',
-                        lineHeight: 1.7,
+                {!localOnly && (
+                    <div style={{
+                        marginTop: 24,
+                        padding: '14px 18px',
+                        background: '#F0F8F4',
+                        borderRadius: 8,
+                        border: '1px solid #C8E0D4',
                     }}>
-                        🔒 隐私保障：您填写的信息仅用于生成文档，生成过程在服务端即时完成，不会存储任何个人数据。
-                    </p>
-                </div>
+                        <p style={{
+                            fontFamily: "'Noto Sans SC', sans-serif",
+                            fontSize: 13,
+                            color: '#5A8A6E',
+                            lineHeight: 1.7,
+                        }}>
+                            🔒 隐私保障：您填写的信息仅用于生成文档，生成过程在服务端即时完成，不会存储任何个人数据。
+                        </p>
+                    </div>
+                )}
             </div>
         </div>
     )
