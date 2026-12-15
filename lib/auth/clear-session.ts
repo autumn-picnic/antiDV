@@ -3,9 +3,12 @@ import { ANALYSIS_CONSENT_COOKIE } from '@/lib/privacy/analysis-consent'
 
 /** Clear local credentials only. Never DELETE conversations or account records. */
 export function clearedSessionResponse(request: NextRequest, revoked: boolean) {
+  // A late keepalive response must not erase the tab’s Back guard after navigation.
+  // Quick exit clears localStorage and sessionStorage synchronously before sending.
+  const quickExit = request.headers.get('X-Quick-Exit') === '1'
   const headers = new Headers({
     'Cache-Control': 'no-store',
-    'Clear-Site-Data': '"cookies", "storage", "cache"',
+    'Clear-Site-Data': quickExit ? '"cookies", "cache"' : '"cookies", "storage", "cache"',
     'Content-Type': 'application/json',
   })
   const names = new Set([ANALYSIS_CONSENT_COOKIE, 'xiaoan_guest', 'xiaoan_current', 'xiaoan_session', 'xiaoan_deletion_receipt', 'session_id', 'feedback_auth', 'locale', '__session', '__client_uat', '__clerk_db_jwt'])
