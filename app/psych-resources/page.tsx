@@ -8,15 +8,15 @@ const focusStyle = `
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
-a:focus-visible { outline: 2px solid #E8A87C; outline-offset: 2px; }
-.resource-card:hover { background-color: #F5EDE6 !important; }
+a:focus-visible { outline: 2px solid var(--color-coral); outline-offset: 2px; }
+.resource-card:hover { background-color: var(--color-warm-sand) !important; }
 .resources-scroll {
   display: flex;
   flex-wrap: nowrap;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
-  scrollbar-color: #E6DDD5 transparent;
+  scrollbar-color: var(--color-border) transparent;
   padding-bottom: 8px;
 }
 .resources-scroll::-webkit-scrollbar {
@@ -26,7 +26,7 @@ a:focus-visible { outline: 2px solid #E8A87C; outline-offset: 2px; }
   background: transparent;
 }
 .resources-scroll::-webkit-scrollbar-thumb {
-  background-color: #E6DDD5;
+  background-color: var(--color-border);
   border-radius: 2px;
 }
 `
@@ -39,10 +39,10 @@ const typeLabel: Record<string, string> = {
 }
 
 const typeColor: Record<string, string> = {
-    book: '#7CB9A8',
-    article: '#E8A87C',
-    website: '#B5A898',
-    guide: '#C4956A',
+    book: 'var(--color-safe)',
+    article: 'var(--color-link)',
+    website: 'var(--color-text-muted)',
+    guide: 'var(--color-link)',
 }
 
 const PsychResourcesPage: FC = () => {
@@ -50,9 +50,9 @@ const PsychResourcesPage: FC = () => {
         <div
             style={{
                 minHeight: '100vh',
-                backgroundColor: '#FBF8F4',
+                backgroundColor: 'var(--color-bg)',
                 fontFamily: "'Noto Sans SC', system-ui, sans-serif",
-                color: '#3D3028',
+                color: 'var(--color-text)',
             }}
         >
             <style dangerouslySetInnerHTML={{ __html: focusStyle }} />
@@ -60,7 +60,7 @@ const PsychResourcesPage: FC = () => {
             {/* Masthead */}
             <header
                 style={{
-                    backgroundColor: '#3D3028',
+                    backgroundColor: 'var(--color-text)',
                     padding: '48px 24px',
                     textAlign: 'center',
                 }}
@@ -71,7 +71,7 @@ const PsychResourcesPage: FC = () => {
                         alignItems: 'center',
                         gap: 6,
                         fontSize: 14,
-                        color: '#E8A87C',
+                        color: 'var(--color-link)',
                         textDecoration: 'none',
                         marginBottom: 32,
                         minHeight: 44,
@@ -82,20 +82,20 @@ const PsychResourcesPage: FC = () => {
                         fontFamily: "'Noto Serif SC', serif",
                         fontSize: 32,
                         fontWeight: 700,
-                        color: '#FBF8F4',
+                        color: 'var(--color-bg)',
                         marginBottom: 12,
                     }}
                 >
                     家暴防治教育资源
                 </h1>
-                <p style={{ fontSize: 16, color: '#B5A898', fontStyle: 'italic', marginBottom: 16 }}>
+                <p style={{ fontSize: 16, color: 'var(--color-text-muted)', fontStyle: 'italic', marginBottom: 16 }}>
                     家暴防治教育资源
                 </p>
-                <div style={{ width: 64, height: 1, backgroundColor: '#E8A87C', margin: '0 auto 16px' }} />
+                <div style={{ width: 64, height: 1, backgroundColor: 'var(--color-coral)', margin: '0 auto 16px' }} />
                 <p
                     style={{
                         fontSize: 13,
-                        color: '#D4C4B8',
+                        color: 'var(--color-border)',
                         maxWidth: 540,
                         margin: '0 auto',
                         lineHeight: 1.8,
@@ -126,8 +126,8 @@ const PsychResourcesPage: FC = () => {
                             href={`#${cat.id}`}
                             style={{
                                 fontSize: 13,
-                                color: '#6B5744',
-                                border: '1px solid #E6DDD5',
+                                color: 'var(--color-text)',
+                                border: '1px solid var(--color-border)',
                                 borderRadius: 4,
                                 padding: '6px 14px',
                                 textDecoration: 'none',
@@ -158,7 +158,7 @@ const PsychResourcesPage: FC = () => {
                                     fontFamily: "'Noto Serif SC', serif",
                                     fontSize: 22,
                                     fontWeight: 700,
-                                    color: '#3D3028',
+                                    color: 'var(--color-text)',
                                     marginBottom: 6,
                                 }}
                             >
@@ -167,14 +167,14 @@ const PsychResourcesPage: FC = () => {
                             <p
                                 style={{
                                     fontSize: 14,
-                                    color: '#7A6558',
+                                    color: 'var(--color-text-muted)',
                                     lineHeight: 1.7,
                                     marginBottom: 20,
                                 }}
                             >
                                 {cat.description}
                             </p>
-                            <div style={{ height: 1, backgroundColor: '#E6DDD5' }} />
+                            <div style={{ height: 1, backgroundColor: 'var(--color-border)' }} />
                         </div>
 
                         {/* Resource grid / scroll row */}
@@ -194,15 +194,15 @@ const PsychResourcesPage: FC = () => {
                                     key={res.title}
                                     className="resource-card"
                                     style={{
-                                        borderLeft: '3px solid #E8A87C',
-                                        borderBottom: '1px solid #E6DDD5',
+                                        borderLeft: '3px solid var(--color-coral)',
+                                        borderBottom: '1px solid var(--color-border)',
                                         padding: '20px 16px 20px 20px',
                                         backgroundColor: 'transparent',
                                         transition: 'background-color 150ms',
                                         ...(cat.resources.length > 3 ? {
                                             flexShrink: 0,
                                             width: 280,
-                                            borderRight: '1px solid #E6DDD5',
+                                            borderRight: '1px solid var(--color-border)',
                                         } : {}),
                                     }}
                                 >
@@ -211,8 +211,8 @@ const PsychResourcesPage: FC = () => {
                                         <span
                                             style={{
                                                 fontSize: 11,
-                                                color: typeColor[res.type] || '#B5A898',
-                                                border: `1px solid ${typeColor[res.type] || '#B5A898'}`,
+                                                color: typeColor[res.type] || 'var(--color-text-muted)',
+                                                border: `1px solid ${typeColor[res.type] || 'var(--color-text-muted)'}`,
                                                 borderRadius: 3,
                                                 padding: '2px 8px',
                                                 letterSpacing: '0.03em',
@@ -221,7 +221,7 @@ const PsychResourcesPage: FC = () => {
                                             {typeLabel[res.type] || res.type}
                                         </span>
                                         {res.author && (
-                                            <span style={{ fontSize: 11, color: '#A89080' }}>
+                                            <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>
                                                 {res.author}
                                             </span>
                                         )}
@@ -232,7 +232,7 @@ const PsychResourcesPage: FC = () => {
                                         style={{
                                             fontSize: 15,
                                             fontWeight: 600,
-                                            color: '#3D3028',
+                                            color: 'var(--color-text)',
                                             marginBottom: 8,
                                             lineHeight: 1.5,
                                         }}
@@ -244,7 +244,7 @@ const PsychResourcesPage: FC = () => {
                                     <p
                                         style={{
                                             fontSize: 13,
-                                            color: '#6B5744',
+                                            color: 'var(--color-text)',
                                             lineHeight: 1.75,
                                             marginBottom: 14,
                                         }}
@@ -267,8 +267,8 @@ const PsychResourcesPage: FC = () => {
                                                     key={tag}
                                                     style={{
                                                         fontSize: 11,
-                                                        color: '#8A7060',
-                                                        border: '1px solid #E6DDD5',
+                                                        color: 'var(--color-text-muted)',
+                                                        border: '1px solid var(--color-border)',
                                                         borderRadius: 3,
                                                         padding: '2px 8px',
                                                     }}
@@ -288,7 +288,7 @@ const PsychResourcesPage: FC = () => {
                                                 : {})}
                                             style={{
                                                 fontSize: 13,
-                                                color: '#E8A87C',
+                                                color: 'var(--color-link)',
                                                 textDecoration: 'none',
                                                 display: 'inline-flex',
                                                 alignItems: 'center',
@@ -299,14 +299,14 @@ const PsychResourcesPage: FC = () => {
                                             前往 →
                                         </a>
                                     ) : (
-                                        <span style={{ fontSize: 12, color: '#B5A898' }}>即将上线</span>
+                                        <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>即将上线</span>
                                     )}
                                 </article>
                             ))}
                         </div>
 
                         {catIdx < psychResources.length - 1 && (
-                            <div style={{ height: 1, backgroundColor: '#E6DDD5', marginTop: 40 }} />
+                            <div style={{ height: 1, backgroundColor: 'var(--color-border)', marginTop: 40 }} />
                         )}
                     </section>
                 ))}
@@ -317,18 +317,18 @@ const PsychResourcesPage: FC = () => {
                     style={{
                         marginTop: 48,
                         padding: '20px 24px',
-                        backgroundColor: '#F5EDE6',
-                        borderLeft: '3px solid #7CB9A8',
+                        backgroundColor: 'var(--color-warm-sand)',
+                        borderLeft: '3px solid var(--color-safe)',
                         borderRadius: '0 4px 4px 0',
                     }}
                 >
-                    <p style={{ fontSize: 13, color: '#5A4A3E', lineHeight: 1.8, margin: 0 }}>
+                    <p style={{ fontSize: 13, color: 'var(--color-text)', lineHeight: 1.8, margin: 0 }}>
                         <strong style={{ fontWeight: 600 }}>如需紧急帮助</strong>，请拨打{' '}
-                        <a href="tel:110" style={{ color: '#E8A87C', textDecoration: 'none', fontWeight: 600 }}>
+                        <a href="tel:110" style={{ color: 'var(--color-link)', textDecoration: 'none', fontWeight: 600 }}>
                             110
                         </a>{' '}
                         （报警）或{' '}
-                        <a href="tel:12338" style={{ color: '#7CB9A8', textDecoration: 'none', fontWeight: 600 }}>
+                        <a href="tel:12338" style={{ color: 'var(--color-safe)', textDecoration: 'none', fontWeight: 600 }}>
                             12338
                         </a>{' '}
                         （妇女儿童权益保护热线），24小时全天候。

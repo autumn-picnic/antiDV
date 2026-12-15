@@ -1,5 +1,6 @@
 import type { FC } from 'react'
 import React from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { BookOpenIcon, ClockIcon, PencilSquareIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
 
@@ -17,7 +18,7 @@ export interface IHeaderProps {
 const Header: FC<IHeaderProps> = ({ accountControls, title, isSidebarOpen, isResourceOpen, onShowSideBar, onCreateNewChat, onShowResourcePanel, hasSetInputs }) => (
   <header className="chat-header">
     <div className="chat-brand-row">
-      <Link href="/" className="chat-brand" aria-label={`${title}首页`}>小安</Link>
+      <Link href="/" className="chat-brand" aria-label={`${title}首页`}><Image src="/xiaoan-mark.svg" width={40} height={40} alt="" /></Link>
     </div>
     <nav className="chat-toolbar" aria-label="聊天工具">
       <button type="button" aria-expanded={Boolean(isSidebarOpen)} aria-controls={isSidebarOpen ? 'chat-history-drawer' : undefined} onClick={onShowSideBar}>

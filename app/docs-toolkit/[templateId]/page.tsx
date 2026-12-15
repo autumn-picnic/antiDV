@@ -16,10 +16,10 @@ export default function TemplateFormPage() {
 
     if (!template) {
         return (
-            <div style={{ minHeight: '100vh', background: '#FBF8F4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ minHeight: '100vh', background: 'var(--color-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <div style={{ textAlign: 'center' }}>
-                    <p style={{ fontFamily: "'Noto Sans SC', sans-serif", fontSize: 16, color: '#8F7E6E', marginBottom: 16 }}>未找到该模板</p>
-                    <Link href="/docs-toolkit" style={{ color: '#E8A87C', textDecoration: 'none', fontFamily: "'Noto Sans SC', sans-serif" }}>
+                    <p style={{ fontFamily: "'Noto Sans SC', sans-serif", fontSize: 16, color: 'var(--color-text-muted)', marginBottom: 16 }}>未找到该模板</p>
+                    <Link href="/docs-toolkit" style={{ color: 'var(--color-link)', textDecoration: 'none', fontFamily: "'Noto Sans SC', sans-serif" }}>
                         ← 返回文档工具库
                     </Link>
                 </div>
@@ -79,17 +79,17 @@ export default function TemplateFormPage() {
     }
 
     return (
-        <div style={{ minHeight: '100vh', background: '#FBF8F4' }}>
+        <div style={{ minHeight: '100vh', background: 'var(--color-bg)' }}>
             {/* Header */}
             <header style={{
                 padding: '16px 24px',
-                borderBottom: '1px solid #E6DDD5',
+                borderBottom: '1px solid var(--color-border)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 12,
                 background: '#fff',
             }}>
-                <Link href="/docs-toolkit" style={{ color: '#E8A87C', textDecoration: 'none', fontFamily: "'Noto Sans SC', sans-serif", fontSize: 14 }}>
+                <Link href="/docs-toolkit" style={{ color: 'var(--color-link)', textDecoration: 'none', fontFamily: "'Noto Sans SC', sans-serif", fontSize: 14 }}>
                     ← 返回文档工具库
                 </Link>
             </header>
@@ -101,7 +101,7 @@ export default function TemplateFormPage() {
                     <h1 style={{
                         fontFamily: "'Noto Serif SC', serif",
                         fontSize: 24,
-                        color: '#3D3028',
+                        color: 'var(--color-text)',
                         marginTop: 12,
                         marginBottom: 8,
                     }}>
@@ -110,7 +110,7 @@ export default function TemplateFormPage() {
                     <p style={{
                         fontFamily: "'Noto Sans SC', sans-serif",
                         fontSize: 14,
-                        color: '#8F7E6E',
+                        color: 'var(--color-text-muted)',
                         lineHeight: 1.6,
                     }}>
                         {template.description}
@@ -134,7 +134,7 @@ export default function TemplateFormPage() {
                     background: '#fff',
                     borderRadius: 12,
                     padding: '28px 24px',
-                    border: '1px solid #E6DDD5',
+                    border: '1px solid var(--color-border)',
                 }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                         {template.fields.map(field => (
@@ -143,12 +143,12 @@ export default function TemplateFormPage() {
                                     display: 'block',
                                     fontFamily: "'Noto Sans SC', sans-serif",
                                     fontSize: 14,
-                                    color: '#3D3028',
+                                    color: 'var(--color-text)',
                                     marginBottom: 6,
                                     fontWeight: 500,
                                 }}>
                                     {field.label}
-                                    {field.required && <span style={{ color: '#E8A87C', marginLeft: 4 }}>*</span>}
+                                    {field.required && <span style={{ color: 'var(--color-link)', marginLeft: 4 }}>*</span>}
                                 </label>
 
                                 {field.type === 'textarea' ? (
@@ -161,10 +161,10 @@ export default function TemplateFormPage() {
                                             width: '100%',
                                             padding: '10px 12px',
                                             borderRadius: 8,
-                                            border: '1px solid #E6DDD5',
+                                            border: '1px solid var(--color-border)',
                                             fontFamily: "'Noto Sans SC', sans-serif",
                                             fontSize: 14,
-                                            color: '#3D3028',
+                                            color: 'var(--color-text)',
                                             resize: 'vertical',
                                             outline: 'none',
                                             lineHeight: 1.6,
@@ -179,10 +179,10 @@ export default function TemplateFormPage() {
                                             width: '100%',
                                             padding: '10px 12px',
                                             borderRadius: 8,
-                                            border: '1px solid #E6DDD5',
+                                            border: '1px solid var(--color-border)',
                                             fontFamily: "'Noto Sans SC', sans-serif",
                                             fontSize: 14,
-                                            color: formData[field.key] ? '#3D3028' : '#aaa',
+                                            color: formData[field.key] ? 'var(--color-text)' : '#aaa',
                                             background: '#fff',
                                             outline: 'none',
                                             boxSizing: 'border-box',
@@ -203,10 +203,10 @@ export default function TemplateFormPage() {
                                             width: '100%',
                                             padding: '10px 12px',
                                             borderRadius: 8,
-                                            border: '1px solid #E6DDD5',
+                                            border: '1px solid var(--color-border)',
                                             fontFamily: "'Noto Sans SC', sans-serif",
                                             fontSize: 14,
-                                            color: '#3D3028',
+                                            color: 'var(--color-text)',
                                             outline: 'none',
                                             boxSizing: 'border-box',
                                         }}
@@ -239,7 +239,7 @@ export default function TemplateFormPage() {
                             padding: '14px 0',
                             borderRadius: 8,
                             border: 'none',
-                            background: generating ? '#ccc' : '#E8A87C',
+                            background: generating ? '#ccc' : 'var(--color-link)',
                             color: '#fff',
                             fontFamily: "'Noto Sans SC', sans-serif",
                             fontSize: 16,
@@ -263,7 +263,7 @@ export default function TemplateFormPage() {
                         <p style={{
                             fontFamily: "'Noto Sans SC', sans-serif",
                             fontSize: 13,
-                            color: '#5A8A6E',
+                            color: 'var(--color-safe)',
                             lineHeight: 1.7,
                         }}>
                             🔒 隐私保障：您填写的信息仅用于生成文档，生成过程在服务端即时完成，不会存储任何个人数据。

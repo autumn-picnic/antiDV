@@ -8,7 +8,7 @@ const focusStyle = `
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
-a:focus-visible { outline: 2px solid #E8A87C; outline-offset: 2px; }
+a:focus-visible { outline: 2px solid var(--color-coral); outline-offset: 2px; }
 `
 
 const StoriesPage: FC = () => {
@@ -16,9 +16,9 @@ const StoriesPage: FC = () => {
         <div
             style={{
                 minHeight: '100vh',
-                backgroundColor: '#FBF8F4',
+                backgroundColor: 'var(--color-bg)',
                 fontFamily: "'Noto Sans SC', system-ui, sans-serif",
-                color: '#3D3028',
+                color: 'var(--color-text)',
             }}
         >
             <style dangerouslySetInnerHTML={{ __html: focusStyle }} />
@@ -26,7 +26,7 @@ const StoriesPage: FC = () => {
             {/* Masthead */}
             <header
                 style={{
-                    backgroundColor: '#3D3028',
+                    backgroundColor: 'var(--color-text)',
                     padding: '48px 24px',
                     textAlign: 'center',
                 }}
@@ -38,7 +38,7 @@ const StoriesPage: FC = () => {
                         alignItems: 'center',
                         gap: 6,
                         fontSize: 14,
-                        color: '#E8A87C',
+                        color: 'var(--color-link)',
                         textDecoration: 'none',
                         marginBottom: 32,
                         minHeight: 44,
@@ -51,17 +51,17 @@ const StoriesPage: FC = () => {
                         fontFamily: "'Noto Serif SC', serif",
                         fontSize: 32,
                         fontWeight: 700,
-                        color: '#FBF8F4',
+                        color: 'var(--color-bg)',
                         marginBottom: 12,
                     }}
                 >
                     受害者故事
                 </h1>
-                <p style={{ fontSize: 16, color: '#B5A898', fontStyle: 'italic', marginBottom: 16 }}>
+                <p style={{ fontSize: 16, color: 'var(--color-text-muted)', fontStyle: 'italic', marginBottom: 16 }}>
                     每一个故事都是真实的力量
                 </p>
-                <div style={{ width: 64, height: 1, backgroundColor: '#E8A87C', margin: '0 auto 16px' }} />
-                <p style={{ fontSize: 13, color: '#D4C4B8', maxWidth: 480, margin: '0 auto', lineHeight: 1.7 }}>
+                <div style={{ width: 64, height: 1, backgroundColor: 'var(--color-coral)', margin: '0 auto 16px' }} />
+                <p style={{ fontSize: 13, color: 'var(--color-border)', maxWidth: 480, margin: '0 auto', lineHeight: 1.7 }}>
                     以下内容涉及家庭暴力经历，如感到不适请随时暂停。
                     <br />
                     <span style={{ fontSize: 12 }}>（所有人物均为化名，故事经过改编以保护隐私）</span>
@@ -81,7 +81,7 @@ const StoriesPage: FC = () => {
                         <article
                             key={s.id}
                             style={{
-                                borderBottom: '1px solid #E6DDD5',
+                                borderBottom: '1px solid var(--color-border)',
                                 padding: '28px 0',
                             }}
                         >
@@ -95,7 +95,7 @@ const StoriesPage: FC = () => {
                                         width: 48,
                                         height: 48,
                                         borderRadius: '50%',
-                                        backgroundColor: '#F5E6D3',
+                                        backgroundColor: 'var(--color-warm-sand)',
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',
@@ -107,20 +107,20 @@ const StoriesPage: FC = () => {
                                             fontFamily: "'Noto Serif SC', serif",
                                             fontSize: 20,
                                             fontWeight: 700,
-                                            color: '#3D3028',
+                                            color: 'var(--color-text)',
                                         }}
                                     >
                                         {s.name.charAt(0)}
                                     </span>
                                 </div>
                                 <div style={{ flex: 1, minWidth: 0 }}>
-                                    <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 6, color: '#3D3028' }}>
+                                    <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 6, color: 'var(--color-text)' }}>
                                         {s.name}
                                     </h3>
-                                    <p style={{ fontSize: 16, color: '#5C4D3E', lineHeight: 1.7, marginBottom: 8 }}>
+                                    <p style={{ fontSize: 16, color: 'var(--color-text)', lineHeight: 1.7, marginBottom: 8 }}>
                                         {s.summary}
                                     </p>
-                                    <span style={{ fontSize: 13, color: '#E8A87C', fontWeight: 500 }}>
+                                    <span style={{ fontSize: 13, color: 'var(--color-link)', fontWeight: 500 }}>
                                         阅读故事 →
                                     </span>
                                 </div>

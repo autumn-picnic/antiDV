@@ -7,7 +7,6 @@ import ContactFeedback from '@/app/components/contact-feedback'
 import { ChevronDoubleUpIcon } from '@heroicons/react/24/outline'
 import { brandAssets } from '@/config/brand-assets'
 import './styles/figma-home.css'
-import AppIcon from '@/app/components/base/app-icon'
 import HomeIntro from '@/app/components/home-carousel'
 import HomeAccountControls from '@/app/components/account/home-account-controls'
 
@@ -79,17 +78,14 @@ const LandingPage: FC = () => {
       className="figma-home"
       style={{
         minHeight: '100vh',
-        backgroundColor: '#FBF9F6',
         fontFamily: '\'PingFang SC\', \'Noto Sans SC\', \'Microsoft YaHei\', system-ui, sans-serif',
-        color: '#3D3028',
       }}
     >
       <style dangerouslySetInnerHTML={{ __html: reducedMotionStyle }} />
 
       <header className="home-header">
         <Link href="/" className="home-brand" aria-label="小安首页">
-          <AppIcon size="small" rounded />
-          <span>小安</span>
+          <Image src="/xiaoan-mark.svg" width={40} height={40} alt="" />
         </Link>
         <nav aria-label="主导航" className="home-nav">
           <a href="#support">小安帮你</a>
@@ -100,34 +96,6 @@ const LandingPage: FC = () => {
         <HomeAccountControls />
       </header>
       <HomeIntro />
-
-      <section id="values" className="home-values" aria-labelledby="values-title">
-        <h2 id="values-title">定位说明</h2>
-        <div className="home-values-grid">
-          {values.map(value => (
-            <article key={value.title} className="home-value-card">
-              <div className={`home-value-image home-value-image-${value.title === '安全' ? 'safety' : value.title === '信任' ? 'trust' : 'privacy'}`}><Image src={value.image} alt="" width={value.width} height={value.height} sizes="(max-width: 767px) calc(100vw - 48px), 350px" className="home-value-art" /></div>
-              <div className="home-value-copy"><h3>{value.title}</h3><p>{value.desc}</p></div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section id="support" className="home-support" aria-labelledby="support-title">
-        <h2 id="support-title">小安帮你</h2>
-        <div className="home-support-grid">
-          {features.map(feature => (
-            <Link key={feature.num} href={feature.link} className={`home-support-card home-support-${feature.tone}`}>
-              <div className="home-support-copy">
-                <h3><span className="home-support-number" aria-hidden="true">{feature.num}</span>{feature.title}</h3>
-                <p>{feature.desc}</p>
-                <span className="home-support-arrow" aria-hidden="true"><svg width="50" height="8" viewBox="0 0 50 8"><path d="M0 4h43" stroke="currentColor" strokeWidth="1.5" /><path d="m42 1 8 3-8 3Z" fill="currentColor" /></svg></span>
-              </div>
-              <Image src={feature.image} alt="" width={200} height={200} sizes="(max-width: 767px) 120px, 170px" unoptimized={feature.num === '04'} className="home-support-art" />
-            </Link>
-          ))}
-        </div>
-      </section>
 
       <section id="questions" className="home-knowledge" aria-labelledby="knowledge-title">
         <h2 id="knowledge-title">关于<span>家暴</span>，你可能想知道的</h2>
@@ -149,6 +117,34 @@ const LandingPage: FC = () => {
                 ))}
               </div>
             </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="support" className="home-support" aria-labelledby="support-title">
+        <h2 id="support-title">小安帮你</h2>
+        <div className="home-support-grid">
+          {features.map(feature => (
+            <Link key={feature.num} href={feature.link} className={`home-support-card home-support-${feature.tone}`}>
+              <div className="home-support-copy">
+                <h3><span className="home-support-number" aria-hidden="true">{Number(feature.num)}</span>{feature.title}</h3>
+                <p>{feature.desc}</p>
+                <span className="home-support-arrow" aria-hidden="true"><svg width="50" height="8" viewBox="0 0 50 8"><path d="M0 4h43" stroke="currentColor" strokeWidth="1.5" /><path d="m42 1 8 3-8 3Z" fill="currentColor" /></svg></span>
+              </div>
+              <Image src={feature.image} alt="" width={200} height={200} sizes="(max-width: 767px) 120px, 170px" unoptimized={feature.num === '04'} className="home-support-art" />
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section id="values" className="home-values" aria-labelledby="values-title">
+        <h2 id="values-title">定位说明</h2>
+        <div className="home-values-grid">
+          {values.map(value => (
+            <article key={value.title} className="home-value-card">
+              <div className={`home-value-image home-value-image-${value.title === '安全' ? 'safety' : value.title === '信任' ? 'trust' : 'privacy'}`}><Image src={value.image} alt="" width={value.width} height={value.height} sizes="(max-width: 767px) 112px, 300px" className="home-value-art" /></div>
+              <div className="home-value-copy"><h3>{value.title}</h3><p>{value.desc}</p></div>
+            </article>
           ))}
         </div>
       </section>

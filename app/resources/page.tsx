@@ -31,16 +31,16 @@ const focusStyle = `
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
-a:focus-visible { outline: 2px solid #E8A87C; outline-offset: 2px; }
+a:focus-visible { outline: 2px solid var(--color-coral); outline-offset: 2px; }
 `
 
 export default function ResourcesPage() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: '#FBF8F4',
+      background: 'var(--color-bg)',
       fontFamily: '\'Noto Sans SC\', system-ui, sans-serif',
-      color: '#3D3028',
+      color: 'var(--color-text)',
     }}>
       <style dangerouslySetInnerHTML={{ __html: focusStyle }} />
 
@@ -51,16 +51,16 @@ export default function ResourcesPage() {
         display: 'flex',
         alignItems: 'center',
         position: 'relative',
-        background: '#FBF8F4',
+        background: 'var(--color-bg)',
       }}>
-        <BackLink style={{ color: '#E8A87C', textDecoration: 'none', fontSize: 14 }} />
+        <BackLink style={{ color: 'var(--color-link)', textDecoration: 'none', fontSize: 14 }} />
         <span style={{
           position: 'absolute',
           left: '50%',
           transform: 'translateX(-50%)',
           fontFamily: '\'Noto Serif SC\', serif',
           fontSize: 16,
-          color: '#3D3028',
+          color: 'var(--color-text)',
           fontWeight: 600,
         }}>
           资源导航
@@ -72,7 +72,7 @@ export default function ResourcesPage() {
         role="alert"
         aria-label="紧急救助热线"
         style={{
-          backgroundColor: '#E8A87C',
+          backgroundColor: 'var(--color-link)',
           padding: '12px 24px',
           textAlign: 'center',
           minHeight: 48,
@@ -98,12 +98,12 @@ export default function ResourcesPage() {
         <nav style={{ marginBottom: 40, textAlign: 'center' }}>
           {visibleCategories.map((cat, i) => (
             <span key={cat.id}>
-              {i > 0 && <span style={{ color: '#E6DDD5', margin: '0 10px' }}>·</span>}
+              {i > 0 && <span style={{ color: 'var(--color-border)', margin: '0 10px' }}>·</span>}
               <a
                 href={`#${cat.id}`}
                 style={{
                   fontSize: 14,
-                  color: '#5C4D3E',
+                  color: 'var(--color-text)',
                   textDecoration: 'none',
                   minHeight: 44,
                   display: 'inline-flex',
@@ -122,14 +122,14 @@ export default function ResourcesPage() {
             <h2 style={{
               fontFamily: '\'Noto Serif SC\', serif',
               fontSize: 18,
-              color: '#3D3028',
-              borderLeft: '3px solid #E8A87C',
+              color: 'var(--color-text)',
+              borderLeft: '3px solid var(--color-coral)',
               paddingLeft: 12,
               marginBottom: 8,
             }}>
               {cat.title}
             </h2>
-            <p style={{ fontSize: 16, color: '#5C4D3E', lineHeight: 1.7, marginBottom: 24 }}>
+            <p style={{ fontSize: 16, color: 'var(--color-text)', lineHeight: 1.7, marginBottom: 24 }}>
               {cat.description}
             </p>
 
@@ -138,24 +138,24 @@ export default function ResourcesPage() {
                 <article
                   key={r.name}
                   style={{
-                    borderLeft: '2px solid #E8A87C',
+                    borderLeft: '2px solid var(--color-coral)',
                     paddingLeft: 16,
                   }}
                 >
-                  <h3 style={{ fontSize: 16, fontWeight: 600, color: '#3D3028', marginBottom: 6 }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 600, color: 'var(--color-text)', marginBottom: 6 }}>
                     {r.name}
                   </h3>
-                  <p style={{ fontSize: 16, color: '#5C4D3E', lineHeight: 1.8, marginBottom: 10 }}>
+                  <p style={{ fontSize: 16, color: 'var(--color-text)', lineHeight: 1.8, marginBottom: 10 }}>
                     {r.description}
                   </p>
 
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 20px', alignItems: 'center' }}>
                     {r.hotline?.split('/').map(number => (
                       <div key={number} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span aria-hidden="true" style={{ color: '#7A6B5D' }}><SvgPhone /></span>
+                        <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}><SvgPhone /></span>
                         <a
                           href={`tel:${number.split('（')[0].replace(/[^0-9+]/g, '')}`}
-                          style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: 16, color: '#884C31', fontWeight: 600 }}
+                          style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: 16, color: 'var(--color-link)', fontWeight: 600 }}
                         >
                           {number.trim()}
                         </a>
@@ -163,32 +163,32 @@ export default function ResourcesPage() {
                     ))}
                     {r.email && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ color: '#7A6B5D' }}><SvgMail /></span>
-                        <span style={{ fontSize: 16, color: '#5C4D3E' }}>{r.email}</span>
+                        <span style={{ color: 'var(--color-text-muted)' }}><SvgMail /></span>
+                        <span style={{ fontSize: 16, color: 'var(--color-text)' }}>{r.email}</span>
                       </div>
                     )}
                     {r.hours && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ color: '#7A6B5D' }}><SvgClock /></span>
-                        <span style={{ fontSize: 16, color: '#7A6B5D' }}>{r.hours}</span>
+                        <span style={{ color: 'var(--color-text-muted)' }}><SvgClock /></span>
+                        <span style={{ fontSize: 16, color: 'var(--color-text-muted)' }}>{r.hours}</span>
                       </div>
                     )}
                     {r.region && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ color: '#7A6B5D' }}><SvgPin /></span>
-                        <span style={{ fontSize: 16, color: '#7A6B5D' }}>{r.region}</span>
+                        <span style={{ color: 'var(--color-text-muted)' }}><SvgPin /></span>
+                        <span style={{ fontSize: 16, color: 'var(--color-text-muted)' }}>{r.region}</span>
                       </div>
                     )}
                     {r.wechat && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ color: '#7A6B5D' }}><SvgChat /></span>
-                        <span style={{ fontSize: 16, color: '#7A6B5D' }}>{r.wechat}</span>
+                        <span style={{ color: 'var(--color-text-muted)' }}><SvgChat /></span>
+                        <span style={{ fontSize: 16, color: 'var(--color-text-muted)' }}>{r.wechat}</span>
                       </div>
                     )}
                     {r.weibo && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ color: '#7A6B5D' }}><SvgChat /></span>
-                        <span style={{ fontSize: 16, color: '#7A6B5D' }}>微博：{r.weibo}</span>
+                        <span style={{ color: 'var(--color-text-muted)' }}><SvgChat /></span>
+                        <span style={{ fontSize: 16, color: 'var(--color-text-muted)' }}>微博：{r.weibo}</span>
                       </div>
                     )}
                   </div>
@@ -199,8 +199,8 @@ export default function ResourcesPage() {
         ))}
 
         {/* Disclaimer */}
-        <div style={{ borderTop: '1px solid #E6DDD5', paddingTop: 20 }}>
-          <p style={{ fontSize: 16, color: '#7A6B5D', lineHeight: 1.7 }}>
+        <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: 20 }}>
+          <p style={{ fontSize: 16, color: 'var(--color-text-muted)', lineHeight: 1.7 }}>
             以上信息来源于公开资料整理，各机构服务时间和联系方式可能有所变动，请以实际联系时为准。如有错误或更新，欢迎通过首页「联系我们」反馈。
           </p>
         </div>

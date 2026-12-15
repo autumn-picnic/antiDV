@@ -22,15 +22,15 @@ const StoryDetailPage: FC<Props> = async ({ params }) => {
         <div
             style={{
                 minHeight: '100vh',
-                backgroundColor: '#FBF8F4',
+                backgroundColor: 'var(--color-bg)',
                 fontFamily: "'Noto Sans SC', system-ui, sans-serif",
-                color: '#4A4238',
+                color: 'var(--color-text)',
             }}
         >
             {/* Header */}
             <div
                 style={{
-                    background: 'linear-gradient(160deg, #F5E6D3 0%, #FBF8F4 60%)',
+                    background: 'linear-gradient(160deg, var(--color-warm-sand) 0%, var(--color-bg) 60%)',
                     padding: '40px 24px 32px',
                     textAlign: 'center',
                 }}
@@ -42,7 +42,7 @@ const StoryDetailPage: FC<Props> = async ({ params }) => {
                         alignItems: 'center',
                         gap: 6,
                         fontSize: 14,
-                        color: '#8F7E6E',
+                        color: 'var(--color-text-muted)',
                         textDecoration: 'none',
                         marginBottom: 24,
                     }}
@@ -55,13 +55,13 @@ const StoryDetailPage: FC<Props> = async ({ params }) => {
                         fontFamily: "'Noto Serif SC', serif",
                         fontSize: 'clamp(1.5rem, 4vw, 2rem)',
                         fontWeight: 700,
-                        color: '#3D3028',
+                        color: 'var(--color-text)',
                         marginBottom: 8,
                     }}
                 >
                     {story.name}的故事
                 </h1>
-                <p style={{ fontSize: 14, color: '#E8A87C', fontWeight: 600 }}>
+                <p style={{ fontSize: 14, color: 'var(--color-link)', fontWeight: 600 }}>
                     {story.summary}
                 </p>
             </div>
@@ -71,7 +71,7 @@ const StoryDetailPage: FC<Props> = async ({ params }) => {
                 <div
                     style={{
                         backgroundColor: '#fff',
-                        border: '1px solid #E6DDD5',
+                        border: '1px solid var(--color-border)',
                         borderRadius: 16,
                         padding: '32px 28px',
                     }}
@@ -82,7 +82,7 @@ const StoryDetailPage: FC<Props> = async ({ params }) => {
                             style={{
                                 fontSize: 15,
                                 lineHeight: 2,
-                                color: '#4A4238',
+                                color: 'var(--color-text)',
                                 marginBottom: i < story.fullStory.length - 1 ? 20 : 0,
                                 textIndent: '2em',
                             }}
@@ -106,9 +106,9 @@ const StoryDetailPage: FC<Props> = async ({ params }) => {
                     <p style={{ fontSize: 14, color: '#2C6B5E', lineHeight: 1.8 }}>
                         💚 如果你也正在经历类似的困境，请记住：你不是一个人。
                         <br />
-                        拨打 <strong style={{ color: '#E8A87C' }}>110</strong>（报警）或{' '}
-                        <strong style={{ color: '#7CB9A8' }}>12338</strong>（妇女热线）获取帮助，
-                        或 <Link href="/chat" style={{ color: '#E8A87C', fontWeight: 600 }}>和小安聊聊</Link>。
+                        拨打 <strong style={{ color: 'var(--color-link)' }}>110</strong>（报警）或{' '}
+                        <strong style={{ color: 'var(--color-safe)' }}>12338</strong>（妇女热线）获取帮助，
+                        或 <Link href="/chat" style={{ color: 'var(--color-link)', fontWeight: 600 }}>和小安聊聊</Link>。
                     </p>
                 </div>
 
@@ -118,9 +118,9 @@ const StoryDetailPage: FC<Props> = async ({ params }) => {
                         style={{
                             display: 'inline-block',
                             padding: '10px 28px',
-                            border: '2px solid #E8A87C',
+                            border: '2px solid var(--color-coral)',
                             borderRadius: 24,
-                            color: '#E8A87C',
+                            color: 'var(--color-link)',
                             fontWeight: 600,
                             fontSize: 14,
                             textDecoration: 'none',
