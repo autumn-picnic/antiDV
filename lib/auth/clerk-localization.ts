@@ -7,6 +7,7 @@ const compromisedPasswordMessage = '这个密码曾出现在公开的泄露记�
 export const clerkLocalization = {
   ...zhCN,
   formFieldAction__forgotPassword: '重设密码',
+  formFieldLabel__signOutOfOtherSessions: '同时退出其他设备',
   formFieldInputPlaceholder__signUpPassword: '至少 8 个字符',
   formFieldLabel__newPassword: `新密码。${passwordGuidance}`,
   signIn: {

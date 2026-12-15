@@ -4,8 +4,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const Module = require('node:module')
 const ts = require('typescript')
-let rendering, submissions, routes, dismissed, save, loaded, signedIn, clerkUser
-function reset() { submissions = []; routes = []; dismissed = 0; save = async () => {}; loaded = true; signedIn = false; clerkUser = null }
+let rendering, submissions, routes, dismissed, save, loaded, signedIn, clerkUser, profileOpens
+function reset() { submissions = []; routes = []; dismissed = 0; save = async () => {}; loaded = true; signedIn = false; clerkUser = null; profileOpens = [] }
 reset(); afterEach(() => { mock.restoreAll(); reset() })
 const react = {
   useState(initial) {
@@ -31,7 +31,7 @@ function load(file) {
     if (name === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) }
     if (name === 'next/navigation') return { useRouter: () => ({ push: url => routes.push(url) }) }
     if (name === 'next/link') return { default: 'a' }
-    if (name === '@clerk/nextjs') return { useUser: () => ({ isLoaded: loaded, isSignedIn: signedIn, user: clerkUser }) }
+    if (name === '@clerk/nextjs') return { useUser: () => ({ isLoaded: loaded, isSignedIn: signedIn, user: clerkUser }), useClerk: () => ({ openUserProfile: options => profileOpens.push(options) }) }
     if (name === '@heroicons/react/24/outline') return { UserCircleIcon: 'svg' }
     if (name === '@/hooks/use-modal-dialog') return { default() {} }
     if (name === '@/app/components/quick-exit') return { quickEscape() {} }
@@ -144,6 +144,10 @@ test('account info entry reveals the login email and registered username', () =>
   assert.equal(button(runner, '账号信息').props['aria-expanded'], true)
   const values = nodes(runner.tree).filter(node => node.type === 'dd').map(node => node.props.children)
   assert.deepEqual(values, ['qiuyou@example.com', 'qiuyou'])
+  button(runner, '修改邮箱、用户名或密码').props.onClick(); runner.render()
+  assert.equal(profileOpens.length, 1)
+  assert.equal(button(runner, '账号信息').props['aria-expanded'], false)
+  entry.props.onClick(); runner.render()
   clerkUser = { publicMetadata: {}, unsafeMetadata: {} }
   runner.render()
   assert.deepEqual(nodes(runner.tree).filter(node => node.type === 'dd').map(node => node.props.children), ['未绑定邮箱', '未设置用户名'])
