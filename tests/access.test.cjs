@@ -311,7 +311,12 @@ test('logout revokes only session, expires cookies and never deletes history', a
   for (const [name, cookiePath] of [['xiaoan_analysis_intent', '/v1'], ['__session', '/'], ['xiaoan_guest', '/v1'], ['xiaoan_current', '/v1'], ['feedback_auth', '/feedback'], ['custom', '/']]) {
     assert(cookies.some(c => c.startsWith(name + '=;') && c.includes(`Path=${cookiePath};`) && c.includes('Max-Age=0')))
   }
-  assert.match(response.headers.get('Clear-Site-Data'), /cookies/)
+  assert.match(response.headers.get('Clear-Site-Data'), /storage/)
+})
+test('late quick exit cleanup revokes the session without erasing the tab history guard', async () => {
+  const response = await clear.POST(req('/api/session/clear', { method: 'POST', headers: { Origin: 'https://site.example', 'X-Quick-Exit': '1' } }))
+  assert.deepEqual(revoked, ['sess_1'])
+  assert.equal(response.headers.get('Clear-Site-Data'), '"cookies", "cache"')
 })
 test('logout still expires cookies on Clerk failure but does not claim success', async () => {
   failClerk = true

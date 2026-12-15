@@ -8,6 +8,10 @@ export function markQuickExit() {
 export function leaveForWeather() {
   // Session revocation also clears origin storage via Clear-Site-Data.
   markQuickExit()
+  const meta = document.createElement('meta')
+  meta.name = 'referrer'
+  meta.content = 'no-referrer'
+  document.head.append(meta)
   window.location.replace(weatherUrl)
 }
 
@@ -23,6 +27,10 @@ export const exitHistoryScript = `(() => {
     try { exited = Number(sessionStorage.getItem(key)) } catch { exited = Infinity }
     if (exited && entryTime <= exited) {
       root.style.visibility = 'hidden'
+      const meta = document.createElement('meta')
+      meta.name = 'referrer'
+      meta.content = 'no-referrer'
+      document.head.append(meta)
       location.replace(${JSON.stringify(weatherUrl)})
       return false
     }

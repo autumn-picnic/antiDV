@@ -2,15 +2,33 @@
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 
-import { markQuickExit } from '@/lib/quick-exit'
+import { leaveForWeather, markQuickExit } from '@/lib/quick-exit'
+
+function hideAndClear() {
+  document.documentElement.style.visibility = 'hidden'
+  document.body.style.display = 'none'
+  document.title = '天气'
+  window.dispatchEvent(new Event('xiaoan:quick-exit'))
+  try { localStorage.clear() } catch {}
+  try { sessionStorage.clear() } catch {}
+  markQuickExit()
+}
+
+export function signOutAndClear() {
+  hideAndClear()
+  window.location.replace('/exit')
+}
 
 export function quickEscape() {
-  window.dispatchEvent(new Event('xiaoan:quick-exit'))
-  // Hide sensitive content synchronously, then use the dedicated sign-out screen.
-  document.documentElement.style.visibility = 'hidden'
-  try { localStorage.clear(); sessionStorage.clear() } catch {}
-  markQuickExit()
-  window.location.replace('/exit')
+  hideAndClear()
+  // Emergency navigation must continue even if revocation fails or stalls.
+  try {
+    void window.fetch('/api/session/clear', {
+      method: 'POST', credentials: 'include', cache: 'no-store', keepalive: true,
+      headers: { 'X-Quick-Exit': '1' },
+    }).catch(() => {})
+  }
+  finally { leaveForWeather() }
 }
 
 export default function QuickExit() {

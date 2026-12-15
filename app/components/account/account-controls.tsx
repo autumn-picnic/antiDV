@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { isFeedbackAdminEmail } from '@/lib/auth/policy'
-import { quickEscape } from '@/app/components/quick-exit'
+import { signOutAndClear } from '@/app/components/quick-exit'
 
 const MAX_NICKNAME_LENGTH = 40
 
@@ -105,7 +105,7 @@ export default function AccountControls({ onOpenPrivacy, onOpenMemory, onRegiste
         <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onOpenMemory() }}>记忆管理</button>
         {onImportGuestHistory && <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onImportGuestHistory() }}>将本设备旧游客记录关联到账号</button>}
         {user?.publicMetadata.role === 'admin' && isFeedbackAdminEmail(user.primaryEmailAddress?.emailAddress, user.primaryEmailAddress?.verification?.status === 'verified') && <Link href="/feedback">反馈管理</Link>}
-        <button type="button" onClick={quickEscape}>退出并清除此设备登录</button>
+        <button type="button" onClick={signOutAndClear}>退出并清除此设备登录</button>
       </>}
     </div>
   </details>

@@ -18,14 +18,14 @@ function load(file, overrides, exportName = 'default') {
 
 test('global Escape respects overlays, composition, consumed keys and repeat; plain Escape exits', () => {
   const saved = Object.fromEntries(['window', 'document', 'localStorage', 'sessionStorage'].map(key => [key, globalThis[key]]))
-  let handler; let layer = null; let cleared = 0; let destination; let marker
+  let handler; let layer = null; let cleared = 0; let destination; let marker; let request; let meta
   const style = {}
-  globalThis.window = { addEventListener: (_, fn) => { handler = fn }, dispatchEvent() {}, location: { replace: value => { destination = value } } }
-  globalThis.document = { querySelector: () => layer, documentElement: { style } }
+  globalThis.window = { fetch(url, options) { request = { url, options }; return new Promise(() => {}) }, addEventListener: (_, fn) => { handler = fn }, dispatchEvent() {}, location: { replace: value => { destination = value } } }
+  globalThis.document = { querySelector: () => layer, documentElement: { style }, body: { style: {} }, createElement: () => ({}), head: { append: node => { meta = node } } }
   globalThis.localStorage = globalThis.sessionStorage = { clear: () => { cleared++ }, setItem: key => { marker = key } }
   try {
     const QuickExit = load('app/components/quick-exit/index.tsx', {
-      '@/lib/quick-exit': { markQuickExit: load('lib/quick-exit.ts', {}, 'markQuickExit') },
+      '@/lib/quick-exit': Object.fromEntries(['markQuickExit', 'leaveForWeather'].map(key => [key, load('lib/quick-exit.ts', {}, key)])),
       react: { useEffect: fn => fn() }, 'next/navigation': { usePathname: () => '/chat' },
     })
     QuickExit()
@@ -34,7 +34,13 @@ test('global Escape respects overlays, composition, consumed keys and repeat; pl
     layer = {}; handler(event())
     assert.equal(destination, undefined)
     layer = null; handler(event())
-    assert.equal(destination, '/exit')
+    assert.equal(destination, 'https://www.weather.com.cn/')
+    assert.equal(request.url, '/api/session/clear')
+    assert.equal(request.options.method, 'POST')
+    assert.equal(request.options.keepalive, true)
+    assert.equal(request.options.headers['X-Quick-Exit'], '1')
+    assert.equal(meta.content, 'no-referrer')
+    assert.equal(document.body.style.display, 'none')
     assert.equal(style.visibility, 'hidden')
     assert.equal(cleared, 2)
     assert.equal(marker, 'xiaoan.quickExitAt')
