@@ -28,16 +28,16 @@ export const metadata: Metadata = {
 }
 
 const values = [
-  { title: '安全', image: brandAssets.values.safety, width: 514, height: 470, desc: '人身安全与身心安全始终是第一位，是小安的第一位，更是你自己的第一位。' },
-  { title: '信任', image: brandAssets.values.trust, width: 612, height: 408, desc: '你有权利讲述真实经历与感受，并且不被评判，小安希望信任你，然后被你信任。' },
-  { title: '私密', image: brandAssets.values.privacy, width: 450, height: 412, desc: '对话数据经过严格脱敏与加密，绝不商用。你可以随时清空记录，随时安全离开。' },
+  { title: '安全', image: brandAssets.values.safety, desc: '人身安全与身心安全始终是第一位，是小安的第一位，更是你自己的第一位。' },
+  { title: '信任', image: brandAssets.values.trust, desc: '你有权利讲述真实经历与感受，并且不被评判，小安希望信任你，然后被你信任。' },
+  { title: '私密', image: brandAssets.values.homePrivacy, desc: '对话数据经过严格脱敏与加密，绝不商用。你可以随时清空记录，随时安全离开。' },
 ]
 
 const features = [
-  { num: '01', title: '了解发生什么', image: brandAssets.help.understand, tone: 'peach', desc: '很多伤害没有淤青。小安帮你分辨哪些行为算暴力、暴力为什么会循环，为什么这不是你的错', link: '/chat' },
-  { num: '02', title: '让自己更安全', image: brandAssets.help.safety, tone: 'sage', desc: '小安为你提供，在你还没决定任何事的时候，就可以先做的准备：安全计划、证据怎么留、紧急时去哪', link: '/chat' },
-  { num: '03', title: '拿起法律武器', image: brandAssets.help.legal, tone: 'lavender', desc: '有效报警、及时验伤、申请人身安全保护令、寻求进一步法律援助，小安会告诉你每一步具体怎么办', link: '/chat' },
-  { num: '04', title: '重建个人生活', image: brandAssets.help.rebuild, tone: 'blue', desc: '分开后的骚扰怎么应对、创伤修复需要什么、怎么重新开始——这些小安也知道', link: '/chat' },
+  { num: '01', title: '了解发生什么', image: brandAssets.help.understand, desc: '很多伤害没有淤青。小安帮你分辨哪些行为算暴力、暴力为什么会循环，为什么这不是你的错', link: '/chat' },
+  { num: '02', title: '让自己更安全', image: brandAssets.help.safety, desc: '小安为你提供，在你还没决定任何事的时候，就可以先做的准备：安全计划、证据怎么留、紧急时去哪', link: '/chat' },
+  { num: '03', title: '拿起法律武器', image: brandAssets.help.legal, desc: '有效报警、及时验伤、申请人身安全保护令、寻求进一步法律援助，小安会告诉你每一步具体怎么办', link: '/chat' },
+  { num: '04', title: '重建个人生活', image: brandAssets.help.rebuild, desc: '分开后的骚扰怎么应对、创伤修复需要什么、怎么重新开始——这些小安也知道', link: '/chat' },
 ]
 
 const knowledgeGroups = [
@@ -74,42 +74,36 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
 
 const LandingPage: FC = () => {
   return (
-    <div
-      className="figma-home"
-      style={{
-        minHeight: '100vh',
-        fontFamily: '\'PingFang SC\', \'Noto Sans SC\', \'Microsoft YaHei\', system-ui, sans-serif',
-      }}
-    >
+    <div className="figma-home">
       <style dangerouslySetInnerHTML={{ __html: reducedMotionStyle }} />
 
       <HomeHeader />
       <HomeIntro />
-
-      <section id="support" className="home-support" aria-labelledby="support-title">
-        <h2 id="support-title">小安帮你</h2>
-        <div className="home-support-grid">
-          {features.map(feature => (
-            <Link key={feature.num} href={feature.link} className={`home-support-card home-support-${feature.tone}`}>
-              <div className="home-support-copy">
-                <h3><span className="home-support-number" aria-hidden="true">{Number(feature.num)}</span>{feature.title}</h3>
-                <p>{feature.desc}</p>
-                <span className="home-support-arrow" aria-hidden="true"><svg width="50" height="8" viewBox="0 0 50 8"><path d="M0 4h43" stroke="currentColor" strokeWidth="1.5" /><path d="m42 1 8 3-8 3Z" fill="currentColor" /></svg></span>
-              </div>
-              <Image src={feature.image} alt="" width={200} height={200} sizes="(max-width: 767px) 120px, 170px" unoptimized={feature.num === '04'} className="home-support-art" />
-            </Link>
-          ))}
-        </div>
-      </section>
 
       <section id="values" className="home-values" aria-labelledby="values-title">
         <h2 id="values-title">定位说明</h2>
         <div className="home-values-grid">
           {values.map(value => (
             <article key={value.title} className="home-value-card">
-              <div className={`home-value-image home-value-image-${value.title === '安全' ? 'safety' : value.title === '信任' ? 'trust' : 'privacy'}`}><Image src={value.image} alt="" width={value.width} height={value.height} sizes="(max-width: 767px) 112px, 300px" className="home-value-art" /></div>
+              <div className="home-value-image"><Image src={value.image} alt="" width={320} height={320} unoptimized sizes="(max-width: 767px) 112px, 300px" className="home-value-art" /></div>
               <div className="home-value-copy"><h3>{value.title}</h3><p>{value.desc}</p></div>
             </article>
+          ))}
+        </div>
+      </section>
+
+      <section id="support" className="home-support" aria-labelledby="support-title">
+        <h2 id="support-title">小安帮你</h2>
+        <div className="home-support-grid">
+          {features.map(feature => (
+            <Link key={feature.num} href={feature.link} className="home-support-card">
+              <div className="home-support-copy">
+                <h3><span className="home-support-number" aria-hidden="true">{Number(feature.num)}</span>{feature.title}</h3>
+                <p>{feature.desc}</p>
+                <span className="home-support-arrow" aria-hidden="true"><svg width="50" height="8" viewBox="0 0 50 8"><path d="M0 4h43" stroke="currentColor" strokeWidth="1.5" /><path d="m42 1 8 3-8 3Z" fill="currentColor" /></svg></span>
+              </div>
+              <Image src={feature.image} alt="" width={200} height={200} sizes="(max-width: 767px) 120px, 170px" unoptimized className="home-support-art" />
+            </Link>
           ))}
         </div>
       </section>
@@ -146,7 +140,7 @@ const LandingPage: FC = () => {
             <li>里面的每一条建议，都经过实务工作者校对——不是法条的复制粘贴，而是这些事在国内真实办起来是什么样。</li>
             <li>因为小安希望为每一位家暴亲历者提供及时、可信赖、有效的支持</li>
           </ul>
-          <Image src={brandAssets.contact} alt="小安团队成员接听电话的插画" width={702} height={702} sizes="(max-width: 767px) 280px, 320px" className="home-contact-art" />
+          <Image src={brandAssets.contact} alt="" width={222} height={210} unoptimized sizes="(max-width: 767px) 280px, 320px" className="home-contact-art" />
         </div>
       </section>
 

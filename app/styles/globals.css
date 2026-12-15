@@ -1,3 +1,16 @@
+@font-face {
+  font-family: XiaoanRound;
+  src: url('/brand/landing/round.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: XiaoanRound;
+  src: url('/brand/landing/numbers.woff2') format('woff2');
+  unicode-range: U+0030-0036;
+  font-display: swap;
+}
+
 /* Google Fonts are loaded via <link> tags in app/layout.tsx (non-blocking).
    The @import has been removed to eliminate render-blocking font requests. */
 
@@ -68,7 +81,7 @@ html,
 body {
   max-width: 100vw;
   overflow-x: hidden;
-  font-family: 'Noto Sans SC', system-ui, sans-serif;
+  font-family: 'Source Han Sans SC', '思源黑体', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
 }
 
 input,
@@ -195,4 +208,10 @@ a {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+.figma-home :is(h1, h2, .home-support-number, .home-knowledge-link h4 span),
+.figma-chat-shell .chat-welcome h2 {
+  font-family: XiaoanRound, 'Alimama FangYuanTi VF', 'Noto Sans SC', sans-serif;
+  font-synthesis: none;
 }
