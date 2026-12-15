@@ -16,32 +16,18 @@
     "Roboto Mono", "Oxygen Mono", "Ubuntu Monospace", "Source Code Pro",
     "Fira Mono", "Droid Sans Mono", "Courier New", monospace;
 
-  /* 小安暖色主題 */
-  --color-bg: #FBF8F4;
-
-  /* 米白背景 */
-  --color-warm-sand: #F5E6D3;
-
-  /* 暖沙（AI 消息） */
-  --color-coral: #E8A87C;
-
-  /* 珊瑚橘（用戶 / CTA） */
-  --color-safe: #7CB9A8;
-
-  /* 安全綠（提示） */
-  --color-text: #4A4238;
-
-  /* 主文字 */
-  --color-text-muted: #8F7E6E;
-
-  /* 次要文字 */
-  --color-border: #E6DDD5;
-
-  /* 邊框 */
-
-  --foreground-rgb: 74, 66, 56;
-  --background-start-rgb: 251, 248, 244;
-  --background-end-rgb: 245, 230, 211;
+  --color-bg: #fff7f3;
+  --color-warm-sand: #ffeee6;
+  --color-peach: #ffe2d7;
+  --color-coral: #ff7c4a;
+  --color-link: #a33e1c;
+  --color-safe: #35655e;
+  --color-text: #4a4368;
+  --color-text-muted: #6d6581;
+  --color-border: #efdad3;
+  --foreground-rgb: 74, 67, 104;
+  --background-start-rgb: 255, 247, 243;
+  --background-end-rgb: 255, 238, 230;
 }
 
 /* @media (prefers-color-scheme: dark) {
@@ -155,10 +141,10 @@ a {
   min-height: 44px;
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid #713B20;
+  border: 1px solid transparent;
   border-radius: 24px;
-  background: #FFEBCF;
-  color: #713B20;
+  background: var(--color-coral);
+  color: #381e29;
   font-size: 14px;
   font-weight: 600;
 }
@@ -168,8 +154,8 @@ a {
   max-height: 90dvh;
   overflow: auto;
   border-radius: 16px;
-  background: #FBF9F6;
-  color: #3D3028;
+  background: var(--color-bg);
+  color: var(--color-text);
   padding: 20px;
 }
 
