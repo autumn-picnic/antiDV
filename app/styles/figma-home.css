@@ -778,17 +778,26 @@
   }
 
   .home-value-card {
-    width: min(100%, 380px);
-    justify-self: center;
+    display: grid;
+    grid-template-columns: min(28vw, 112px) minmax(0, 1fr);
+  }
+
+  .home-value-image {
+    aspect-ratio: auto;
+  }
+
+  .home-value-art {
+    width: 80%;
   }
 
   .home-value-copy {
-    padding: 18px;
+    align-self: center;
+    padding: 16px 14px;
   }
 
   .home-value-copy h3 {
-    text-align: center;
-    font-size: 21px;
+    text-align: left;
+    font-size: 18px;
     margin-bottom: 6px;
   }
 
