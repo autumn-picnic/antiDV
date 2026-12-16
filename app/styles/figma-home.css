@@ -276,9 +276,14 @@
   background: var(--color-warm-sand);
 }
 
+.home-screen-2 {
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+}
+
 .home-screen-2 .home-hero-grid {
-  max-width: 1000px;
+  max-width: 1020px;
   grid-template-columns: 4fr 5fr;
+  align-items: end;
 }
 
 .home-portrait {
@@ -292,24 +297,25 @@
 
 .home-screen-2 .home-hero-title, .home-intro > .home-welcome-description {
   position: relative;
-  padding: 30px 11%;
-  background: #fffcf9;
+  padding: clamp(24px, 3vw, 36px) 10%;
+  background: #fdfbf6;
   border-radius: 20px;
 }
 
 .home-screen-2 .home-hero-title {
   color: var(--color-text);
-  font-size: clamp(32px, 4.6vw, 57px);
+  font-size: clamp(32px, 5.35vw, 62px);
   line-height: 1.35;
   text-align: center;
-  margin-bottom: clamp(32px, 6vw, 80px);
+  margin-bottom: clamp(32px, 7.25vw, 84px);
 }
 
 .home-intro > .home-welcome-description {
   color: var(--color-text);
-  font-size: clamp(16px, 2vw, 24px);
-  line-height: 1.75;
-  letter-spacing: 0.025em;
+  font-size: clamp(16px, 2.16vw, 25px);
+  font-weight: 400;
+  line-height: 1.7;
+  letter-spacing: 0.06em;
 }
 
 .home-screen-2 .home-intro > ::before {
@@ -328,9 +334,9 @@
 }
 
 .home-copy-line:first-child {
-  margin-bottom: 14px;
+  margin-bottom: 16px;
   font-size: 1.12em;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .home-copy-underline {
@@ -340,10 +346,10 @@
 .home-copy-underline::after {
   content: '';
   position: absolute;
-  inset: auto -0.2em -0.22em;
-  height: 0.32em;
+  inset: auto -0.6em -0.22em -0.12em;
+  height: 0.35em;
   border-radius: 1em;
-  background: var(--action-orange);
+  background: var(--color-coral);
 }
 
 .home-scroll {
@@ -354,6 +360,32 @@
   margin-top: 52px;
   font-size: 14px;
   color: var(--color-text-muted);
+}
+
+.home-screen-2 > .home-scroll {
+  gap: 20px;
+  color: var(--color-text);
+  font-size: clamp(16px, 1.73vw, 20px);
+  line-height: 1.5;
+  letter-spacing: 0.025em;
+}
+
+.home-screen-2 .home-welcome-cta {
+  background: var(--color-coral);
+  font-size: clamp(18px, 2.1vw, 24px);
+  letter-spacing: 0.06em;
+  min-width: 8.8em;
+  min-height: 3.125em;
+}
+
+@media (width >= 768px) {
+  .home-screen-2 .home-intro > .home-welcome-description {
+    padding-inline: calc((100% - 16em) / 2);
+  }
+
+  .home-screen-2 > .home-scroll {
+    margin-top: clamp(60px, 16vw, 190px);
+  }
 }
 
 .home-values, .home-support, .home-knowledge, .home-contact {
