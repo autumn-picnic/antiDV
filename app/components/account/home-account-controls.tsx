@@ -15,7 +15,6 @@ export default function HomeAccountControls() {
       <AccountControls
         onRegister={() => setLoginOpen(true)}
         onImportGuestHistory={() => router.push('/chat?guestHistory=import')}
-        onOpenMemory={() => router.push('/chat?settings=memory')}
         onOpenPrivacy={() => router.push('/chat?settings=privacy')}
       />
       {loginOpen && isLoaded && !isSignedIn && <GuestLoginPrompt conversationId='-1' onContinue={() => setLoginOpen(false)} />}
