@@ -36,7 +36,7 @@ async function harness({ delayedCreate = false, delayedPaint = false } = {}) {
     ChatApiError: class extends Error {},
     fetchConversations: async () => [],
     fetchCurrentConversation: async () => null,
-    createConversation: async () => delayedCreate ? creation.promise : { conversation_id: 'c1' },
+    createConversation: async (signal, temporary) => temporary ? { conversation_id: 'temp' } : delayedCreate ? creation.promise : { conversation_id: 'c1' },
     async sendChatMessage(id, message, callbacks, signal) {
       if (delayedCreate) { await creation.promise; if (signal.aborted) throw new Error("aborted") }
       const request = { ...deferred(), id, message, callbacks, signal }
@@ -347,4 +347,14 @@ test('operation notifications distinguish completion, cancellation and late sett
   h.requests[1].resolve({ response_id: 'done' }); await second
   assert.equal(h.render().operation.kind, 'completed')
   assert.equal(h.render().operation.content, '最终回答')
+})
+
+test('temporary chat starts separately from an existing chat and stays out of the history list', async () => {
+  const h = await harness()
+  assert.equal(await h.render().prepareConversation(), 'c1')
+  assert.equal(await h.render().prepareConversation(true), 'temp')
+  assert.equal(h.render().conversationId, 'temp')
+  assert.deepEqual(h.render().conversationList.map(item => item.id), ['c1'])
+  assert.equal(await h.render().selectConversation('-1'), true)
+  assert.equal(h.render().conversationId, '-1')
 })

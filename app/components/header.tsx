@@ -1,5 +1,5 @@
 import type { FC } from 'react'
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { BookOpenIcon, ClockIcon, PencilSquareIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
@@ -15,6 +15,44 @@ export interface IHeaderProps {
   hasSetInputs?: boolean
 }
 
+function NewChatMenu({ onCreateNewChat }: Pick<IHeaderProps, 'onCreateNewChat'>) {
+  const menu = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const closeOutside = (event: Event) => {
+      if (menu.current && !menu.current.contains(event.target as Node)) { menu.current.open = false }
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('focusin', closeOutside)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('focusin', closeOutside)
+    }
+  }, [])
+  const close = () => {
+    if (!menu.current) { return }
+    menu.current.open = false
+    menu.current.querySelector('summary')?.focus()
+  }
+  const create = (temporary: boolean) => {
+    close()
+    onCreateNewChat?.(temporary)
+  }
+  return (
+    <details className="chat-new-menu" ref={menu} onKeyDown={event => {
+      if (event.key === 'Escape' && event.currentTarget.open) {
+        event.stopPropagation()
+        close()
+      }
+    }}>
+      <summary><PencilSquareIcon aria-hidden="true" /><span>新建对话</span><ChevronDownIcon className="chat-toolbar-chevron" aria-hidden="true" /></summary>
+      <div className="chat-new-menu-options">
+        <button type="button" onClick={() => create(false)}>新建普通对话</button>
+        <button type="button" onClick={() => create(true)}>新建临时对话</button>
+      </div>
+    </details>
+  )
+}
+
 const Header: FC<IHeaderProps> = ({ accountControls, title, isSidebarOpen, isResourceOpen, onShowSideBar, onCreateNewChat, onShowResourcePanel, hasSetInputs }) => (
   <header className="chat-header">
     <div className="chat-brand-row">
@@ -24,7 +62,7 @@ const Header: FC<IHeaderProps> = ({ accountControls, title, isSidebarOpen, isRes
       <button type="button" aria-expanded={Boolean(isSidebarOpen)} aria-controls={isSidebarOpen ? 'chat-history-drawer' : undefined} onClick={onShowSideBar}>
         <ClockIcon aria-hidden="true" /><span>历史对话</span><ChevronDownIcon className="chat-toolbar-chevron" aria-hidden="true" />
       </button>
-      <div className='flex min-w-0 items-center justify-center gap-1'><button type="button" onClick={() => onCreateNewChat?.(false)}><PencilSquareIcon aria-hidden="true" /><span>新建对话</span></button><button type='button' aria-label='新建临时对话' title='临时对话不会进入历史记录，也不会使用长期记忆' onClick={() => onCreateNewChat?.(true)} className='min-h-11 rounded-lg px-2 text-xs hover:bg-[#FFF1E5]'>临时</button></div>
+      <NewChatMenu onCreateNewChat={onCreateNewChat} />
       {hasSetInputs && <button type="button" aria-expanded={Boolean(isResourceOpen)} aria-controls={isResourceOpen ? 'chat-resources-drawer' : undefined} onClick={onShowResourcePanel}>
         <BookOpenIcon aria-hidden="true" /><span>支持资源</span><ChevronDownIcon className="chat-toolbar-chevron" aria-hidden="true" />
       </button>}
