@@ -26,9 +26,9 @@ export default function HomeIntro() {
           <div className="home-intro">
             <h2 id="welcome-title" className="home-hero-title">你好,我是<span className="home-title-name">小安</span></h2>
             <p className="home-welcome-description">
-              <span className="home-copy-line"><span className="home-copy-underline">国内首个反家暴AI助手</span>，</span>
-              <span className="home-copy-line">由一线实务工作者与技术人员共创，</span>
-              <span className="home-copy-line">识别处境、梳理选择、走出下一步，</span>
+              <span className="home-copy-line"><span className="home-copy-underline">国内首个反家暴AI助手</span></span>
+              <span className="home-copy-line">由一线实务工作者与技术人员共创</span>
+              <span className="home-copy-line">识别处境、梳理选择、走出下一步</span>
               <span className="home-copy-line">我们一起让自己更安全</span>
             </p>
           </div>
@@ -37,7 +37,12 @@ export default function HomeIntro() {
             <Link href="/chat" className="home-welcome-cta">立即倾诉</Link>
           </div>
         </div>
-        <a href="#questions" className="home-scroll">一起了解更多家暴相关知识<span aria-hidden="true">⌄</span></a>
+        <a href="#questions" className="home-scroll">
+          谢谢你的信任，一起来认识小安吧
+          <svg aria-hidden="true" width="16" height="10" viewBox="0 0 16 10" fill="none">
+            <path d="M1 1L6 8Q8 10 10 8L15 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        </a>
       </section>
     </>
   )
