@@ -2,7 +2,7 @@
 set -euo pipefail
 
 group=xiaoan-pilot-rg
-apps=(xiaoan-web-session xiaoan-web)
+apps=(xiaoan-web)
 show_app() {
   az containerapp show -g "$group" -n "$1" -o json
 }
@@ -22,9 +22,7 @@ if [[ $1 == preflight ]]; then
       any($env[]; .name == "FRONTEND_ORIGIN" and .value == "https://xiaoan.app") and
       any($env[]; .name == "CHATFLOW_DATABASE_URL" and .secretRef == "feedback-database-url") and
       any($env[]; .name == "CLERK_SECRET_KEY" and .secretRef == "clerk-secret-key") and
-      any($env[]; .name == "BACKEND_API_URL" and
-        (if $app == "xiaoan-web" then .value == "http://xiaoan-api"
-         else .value == "http://xiaoan-api-session" or .value == "http://xiaoan-api-session-rollback" end))
+      any($env[]; .name == "BACKEND_API_URL" and .value == "http://xiaoan-api")
     ' >/dev/null
   done
   exit 0
@@ -33,15 +31,8 @@ fi
 [[ $1 == deploy ]]
 origins=()
 for app in "${apps[@]}"; do
-  # Keep each app's backend and identity. Only session needs the existing env bindings.
-  args=()
-  if [[ $app == xiaoan-web-session ]]; then
-    args=(--set-env-vars FEEDBACK_CONTEXT_SECRET=secretref:feedback-context-secret
-      XIAOAN_ACCOUNT_CLEANUP_SECRET=secretref:account-cleanup
-      AZURE_SPEECH_KEY=secretref:azure-speech-key AZURE_SPEECH_REGION=japaneast)
-  fi
   az containerapp update -g "$group" -n "$app" --container-name web \
-    --image "$IMAGE" "${args[@]}" --output none
+    --image "$IMAGE" --output none
   for attempt in {1..24}; do
     state=$(show_app "$app")
     revision=$(jq -r '.properties.latestRevisionName' <<<"$state")
