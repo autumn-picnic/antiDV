@@ -88,7 +88,11 @@ const LandingPage: FC = () => {
               <div className="home-support-copy">
                 <h3><span className="home-support-number" aria-hidden="true">{Number(feature.num)}</span>{feature.title}</h3>
                 <p>{feature.desc}</p>
-                <span className="home-support-arrow" aria-hidden="true"><svg width="50" height="8" viewBox="0 0 50 8"><path d="M0 4h43" stroke="currentColor" strokeWidth="1.5" /><path d="m42 1 8 3-8 3Z" fill="currentColor" /></svg></span>
+                <span className="home-support-arrow" aria-hidden="true">
+                  <svg width="48" height="16" viewBox="0 0 48 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 8h39M39 1.5l7 5a2 2 0 0 1 0 3l-7 5" />
+                  </svg>
+                </span>
               </div>
               <Image src={feature.image} alt="" width={200} height={200} sizes="(max-width: 767px) 120px, 170px" unoptimized className="home-support-art" />
             </Link>
