@@ -36,6 +36,12 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
   const [memoryOpen, setMemoryOpen] = useState(false)
   const [composerTarget, setComposerTarget] = useState<HTMLDivElement | null>(null)
   const { operation, prepareConversation, nextPage, conversationList, conversationId: currConversationId, conversationPolicy, chatList, busy, isResponding, failure, send: handleSend, selectConversation, remove: handleDeleteConversation, clearAll: handleClearAll, recover, retry, stop, review, reviewError, debugEnabled, historyImport, dismissHistoryImportError, retryHistoryImport, hasOlderHistory, loadOlderHistory } = useChatflow({ authReady: isLoaded, signedIn: Boolean(isSignedIn), debug: automaticDebug, onCompleted: guestPrompt.completed, historyOpen: drawer === 'history', authKey: user?.id, historyReturn })
+  const [temporaryNoticeId, setTemporaryNoticeId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!temporaryNoticeId) { return }
+    const timer = window.setTimeout(() => setTemporaryNoticeId(null), 10000)
+    return () => window.clearTimeout(timer)
+  }, [temporaryNoticeId])
   const conversationName = conversationList.find(item => item.id === currConversationId)?.name || '和小安聊聊'
   const chatListDomRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLElement>(null)
@@ -127,12 +133,13 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
     setPrivacyOpen(true)
   }
 
-  const handleConversationIdChange = async (id: string) => {
+  const handleConversationIdChange = async (id: string, temporary = false) => {
     if (busy) { return }
     setPrivacyOpen(false)
     setMemoryOpen(false)
-    const selected = await selectConversation(id)
+    const selected = temporary ? await prepareConversation(true) : await selectConversation(id)
     if (!selected) { return }
+    setTemporaryNoticeId(typeof selected === 'string' ? selected : null)
     setDrawer(null)
     setFullAnnouncement('')
     setAnnouncement(id === '-1' ? '已建立新对话。' : `已切换到${conversationList.find(item => item.id === id)?.name || '历史对话'}。`)
@@ -154,11 +161,12 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
         isResourceOpen={drawer === 'resources'}
         onShowSideBar={() => setDrawer(value => value === 'history' ? null : 'history')}
         onShowResourcePanel={() => setDrawer(value => value === 'resources' ? null : 'resources')}
-        onCreateNewChat={temporary => { if (temporary) { void prepareConversation(true) } else { void handleConversationIdChange('-1') } }}
+        onCreateNewChat={temporary => void handleConversationIdChange('-1', temporary)}
         hasSetInputs
         accountControls={<AccountControls onOpenReading={() => setDrawer('reading')} onImportGuestHistory={() => void retryHistoryImport(false)} onMenuOpen={() => setDrawer(null)} onRegister={guestPrompt.open} onOpenPrivacy={() => { setMemoryOpen(false); void openPrivacy() }} />}
 
       />
+      {temporaryNoticeId === currConversationId && <div className="chat-temporary-banner" role="status">临时对话不会计入长期记忆中</div>}
       {isLoaded && isSignedIn && <AnalysisConsentCompletion key={user?.id} />}
       {historyImport && <div role='status' className='flex flex-wrap items-center gap-2 px-4 py-2 text-sm'>
         <span>{historyImport.status === 'loading' ? '正在恢复聊天记录…' : historyImport.status === 'error' ? '游客聊天暂未导入' : historyImport.count ? `已导入 ${historyImport.count} 段游客聊天` : '此浏览器没有可导入的游客聊天'}</span>

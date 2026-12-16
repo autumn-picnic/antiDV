@@ -421,14 +421,21 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
   }
 
   async function prepareConversation(temporary = false) {
-    if (conversationId !== '-1') { return conversationId }
+    if (!temporary && conversationId !== '-1') { return conversationId }
     if (!start()) { return null }
     try {
       const created = await createConversation(controller.current!.signal, temporary)
       if (!mounted.current) { return null }
+      if (temporary) {
+        setOperation(null)
+        setChatList([])
+        setOlderHistory(null)
+      }
       setConversationId(created.conversation_id)
       setPolicyView(created.policy ? { conversation_id: created.conversation_id, policy: created.policy } : null)
-      setConversationList(list => [{ id: created.conversation_id, name: '新对话', inputs: null, introduction: '' }, ...list])
+      if (!temporary) {
+        setConversationList(list => [{ id: created.conversation_id, name: '新对话', inputs: null, introduction: '' }, ...list])
+      }
       return created.conversation_id
     }
     catch (error) {
