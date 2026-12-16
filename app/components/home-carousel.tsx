@@ -24,9 +24,9 @@ export default function HomeIntro() {
       <section id="welcome" className="home-hero home-screen-2" aria-labelledby="welcome-title">
         <div className="home-hero-grid">
           <div className="home-intro">
-            <h2 id="welcome-title" className="home-hero-title">你好<span aria-hidden="true" className="home-greeting-gap" />我是<span className="home-title-name">小安</span></h2>
+            <h2 id="welcome-title" className="home-hero-title">你好,我是<span className="home-title-name">小安</span></h2>
             <p className="home-welcome-description">
-              <span className="home-copy-line">国内<span className="home-copy-underline">首个反家暴AI助手</span>，</span>
+              <span className="home-copy-line"><span className="home-copy-underline">国内首个反家暴AI助手</span>，</span>
               <span className="home-copy-line">由一线实务工作者与技术人员共创，</span>
               <span className="home-copy-line">识别处境、梳理选择、走出下一步，</span>
               <span className="home-copy-line">我们一起让自己更安全</span>
