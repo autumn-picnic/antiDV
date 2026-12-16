@@ -32,6 +32,8 @@
   --color-warm-sand: #ffeee6;
   --color-peach: #ffe2d7;
   --color-coral: #ff7c4a;
+  --action-orange: #ff7438;
+  --intro-muted: #898ba5;
   --color-link: #a33e1c;
   --color-safe: #35655e;
   --color-text: #4a4368;
@@ -155,10 +157,10 @@ a {
   padding: 8px 12px;
   border: 1px solid transparent;
   border-radius: 24px;
-  background: var(--color-coral);
-  color: #381e29;
-  font-size: 14px;
-  font-weight: 600;
+  background: var(--action-orange);
+  color: white;
+  font-size: 16px;
+  font-weight: 400;
 }
 
 .accessible-modal {
@@ -214,4 +216,20 @@ a {
 .figma-chat-shell .chat-welcome h2 {
   font-family: XiaoanRound, 'Alimama FangYuanTi VF', 'Noto Sans SC', sans-serif;
   font-synthesis: none;
+}
+
+.figma-chat-shell .chat-surface-welcome .chat-welcome h2 {
+  color: var(--color-text);
+  font-size: clamp(21px, 5.4vw, 28px);
+  font-weight: 400;
+  line-height: 1.35;
+  text-wrap: balance;
+  margin: 0 0 22px;
+}
+
+.figma-chat-shell .chat-welcome p {
+  color: var(--intro-muted);
+  font-size: clamp(15px, 3.8vw, 16px);
+  line-height: 1.8;
+  font-weight: 400;
 }
