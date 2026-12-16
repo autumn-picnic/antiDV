@@ -80,18 +80,6 @@ const LandingPage: FC = () => {
       <HomeHeader />
       <HomeIntro />
 
-      <section id="values" className="home-values" aria-labelledby="values-title">
-        <h2 id="values-title">定位说明</h2>
-        <div className="home-values-grid">
-          {values.map(value => (
-            <article key={value.title} className="home-value-card">
-              <div className="home-value-image"><Image src={value.image} alt="" width={320} height={320} unoptimized sizes="(max-width: 767px) 112px, 300px" className="home-value-art" /></div>
-              <div className="home-value-copy"><h3>{value.title}</h3><p>{value.desc}</p></div>
-            </article>
-          ))}
-        </div>
-      </section>
-
       <section id="support" className="home-support" aria-labelledby="support-title">
         <h2 id="support-title">小安帮你</h2>
         <div className="home-support-grid">
@@ -104,6 +92,18 @@ const LandingPage: FC = () => {
               </div>
               <Image src={feature.image} alt="" width={200} height={200} sizes="(max-width: 767px) 120px, 170px" unoptimized className="home-support-art" />
             </Link>
+          ))}
+        </div>
+      </section>
+
+      <section id="values" className="home-values" aria-labelledby="values-title">
+        <h2 id="values-title">定位说明</h2>
+        <div className="home-values-grid">
+          {values.map(value => (
+            <article key={value.title} className="home-value-card">
+              <div className="home-value-image"><Image src={value.image} alt="" width={320} height={320} unoptimized sizes="(max-width: 767px) 112px, 300px" className="home-value-art" /></div>
+              <div className="home-value-copy"><h3>{value.title}</h3><p>{value.desc}</p></div>
+            </article>
           ))}
         </div>
       </section>
