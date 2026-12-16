@@ -2,7 +2,7 @@
 name: Trigger auto deployment for xiaoan-web
 
 # When this action will be executed
-on:
+on: # yamllint disable-line rule:truthy
   # Automatically trigger it when detected changes in repo
   push:
     branches: [main]
@@ -43,24 +43,7 @@ jobs:
           subscription-id: ${{ secrets.XIAOANWEB_AZURE_SUBSCRIPTION_ID }}
 
       - name: Check frontend runtime configuration
-        run: |
-          az containerapp show -n "$WEB_APP" -g xiaoan-pilot-rg -o json |
-            jq -e '
-              .location as $location |
-              .properties.configuration.ingress as $ingress |
-              .properties.template.containers[0].env as $env |
-              $location == "Japan East" and
-              ([$env[] | select(.name == "CHATFLOW_DATABASE_URL" and
-                .secretRef == "feedback-database-url")] | length) == 1 and
-              ([$env[] | select(.name == "CLERK_SECRET_KEY" and
-                .secretRef == "clerk-secret-key")] | length) == 1 and
-              ([$env[] | select(.name == "BACKEND_API_URL" and
-                (.value == "http://xiaoan-api-session" or .value == "http://xiaoan-api-session-rollback"))] | length) == 1 and
-              ([$env[] | select(.name == "FRONTEND_ORIGIN" and
-                (.value == ("https://" + $ingress.fqdn) or
-                  .value == "https://xiaoan.app" and
-                  ([$ingress.customDomains[]? | select(.name == "xiaoan.app")] | length) == 1))] | length) == 1
-            ' >/dev/null
+        run: bash scripts/deploy-web.sh preflight
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -87,6 +70,7 @@ jobs:
           docker build --file Dockerfile \
             --build-arg "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=$CLERK_PUBLISHABLE_KEY" \
             --tag "$IMAGE" .
+          docker run --rm --network none "$IMAGE" sh -c 'sha256sum .next/static/css/*.css' > "$RUNNER_TEMP/css.sha256"
           docker push "$IMAGE"
 
       - name: Sync speech credential to Key Vault
@@ -103,34 +87,9 @@ jobs:
               "azure-speech-key=keyvaultref:https://xiaoan-hd5dc8-kv.vault.azure.net/secrets/xiaoan-web-azure-speech-key,identityref:$identity" \
               "account-cleanup=keyvaultref:https://xiaoan-hd5dc8-kv.vault.azure.net/secrets/xiaoan-account-cleanup-secret,identityref:$identity" --output none
 
-      - name: Update existing web container
+      - name: Deploy both frontends and verify public CSS
         env:
           IMAGE: xiaoanhd5dc8acr.azurecr.io/xiaoan-web:${{ github.sha }}
         run: |
           az extension add --name containerapp --upgrade --yes
-          az containerapp update \
-            --name "$WEB_APP" \
-            --resource-group xiaoan-pilot-rg \
-            --container-name web \
-            --image "$IMAGE" \
-            --set-env-vars FEEDBACK_CONTEXT_SECRET=secretref:feedback-context-secret \
-              XIAOAN_ACCOUNT_CLEANUP_SECRET=secretref:account-cleanup \
-              AZURE_SPEECH_KEY=secretref:azure-speech-key AZURE_SPEECH_REGION=japaneast \
-            --output none
-
-      - name: Verify deployed revision
-        run: |
-          for attempt in {1..24}; do
-            latest=$(az containerapp show --name "$WEB_APP" --resource-group xiaoan-pilot-rg --query properties.latestRevisionName -o tsv)
-            ready=$(az containerapp show --name "$WEB_APP" --resource-group xiaoan-pilot-rg --query properties.latestReadyRevisionName -o tsv)
-            image=$(az containerapp show --name "$WEB_APP" --resource-group xiaoan-pilot-rg --query 'properties.template.containers[0].image' -o tsv)
-            containers=$(az containerapp show --name "$WEB_APP" --resource-group xiaoan-pilot-rg --query 'length(properties.template.containers)' -o tsv)
-            feedback_secret=$(az containerapp show --name "$WEB_APP" --resource-group xiaoan-pilot-rg --query "properties.template.containers[0].env[?name=='FEEDBACK_CONTEXT_SECRET'].secretRef | [0]" -o tsv)
-            if [[ "$feedback_secret" == "feedback-context-secret" && "$latest" == "$ready" && "$containers" == "1" && "$image" == "xiaoanhd5dc8acr.azurecr.io/xiaoan-web:${GITHUB_SHA}" ]]; then
-              echo "Healthy revision: $latest"
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "New xiaoan-web revision did not become ready" >&2
-          exit 1
+          bash scripts/deploy-web.sh deploy
