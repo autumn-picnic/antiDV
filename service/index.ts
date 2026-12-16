@@ -1,5 +1,5 @@
 import { createParser } from 'eventsource-parser'
-import type { ChatDebug, CompletedResponse, ConversationSummary, ConversationView, GuardDiagnostic } from '../types/chatflow'
+import type { ChatDebug, CompletedResponse, ConversationSummary, ConversationView, GuardDiagnostic, ReplyStage, StageUpdate } from '../types/chatflow'
 import type { FailureInput } from '../lib/feedback/failure-validation'
 
 export class ChatApiError extends Error {
@@ -165,6 +165,21 @@ export interface StreamCallbacks {
   onStart?: (responseId: string, newId?: string) => void
   onDelta: (text: string) => void
   onReasoningDelta?: (text: string) => void
+  /** Progress before the first visible text. Carries no topic, route or safety data. */
+  onStage?: (update: StageUpdate) => void
+}
+
+const REPLY_STAGES: readonly ReplyStage[] = ['understand', 'protect', 'prepare', 'compose', 'check']
+
+/** Unknown stage names are ignored so the backend can add stages before the frontend knows them. */
+function stageUpdate(value: unknown): StageUpdate | undefined {
+  const data = value as { stage?: unknown, redacted_count?: unknown } | null
+  if (!REPLY_STAGES.includes(data?.stage as ReplyStage)) { return undefined }
+  const count = data?.redacted_count
+  return {
+    stage: data!.stage as ReplyStage,
+    redactedCount: typeof count === 'number' && Number.isInteger(count) && count >= 0 && count <= 999 ? count : undefined,
+  }
 }
 
 function guardDiagnostic(value: unknown): GuardDiagnostic | undefined {
@@ -216,6 +231,14 @@ export async function readChatStream(
         if (sawDebug || typeof data.delta !== 'string') { throw new ChatApiError(502, '推理片段格式无效', responseId) }
         callbacks.onReasoningDelta?.(data.delta)
         break
+      case 'stage': {
+        // Progress hints never fail a reply; malformed or late ones are dropped.
+        const update = sawDebug ? undefined : stageUpdate(data)
+        if (update) { callbacks.onStage?.(update) }
+        break
+      }
+      case 'start':
+        throw new ChatApiError(502, '重复的开始事件', responseId)
       case 'debug':
         if (sawDebug) { throw new ChatApiError(502, '重复的调试事件', responseId) }
         sawDebug = true
@@ -231,7 +254,8 @@ export async function readChatStream(
         throw new ChatApiError(503, fixedFallback(data)?.message || '本次回复未完成，请稍后手动重试', responseId, guardDiagnostic(data),
           ['storage_unavailable', 'account_disabled', 'conversation_conflict', 'service_unavailable'].includes(data.code) ? data.code : undefined, fixedFallback(data), errorDebug(data))
       default:
-        throw new ChatApiError(502, '回复事件顺序无效', responseId)
+        // Forward compatible: newer backends may add informational events.
+        break
     }
   })
   try {

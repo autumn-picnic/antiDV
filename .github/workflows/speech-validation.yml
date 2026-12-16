@@ -28,6 +28,11 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Sync approved fallback from backend
+        env:
+          XIAOAN_BACKEND_TOKEN: ${{ secrets.XIAOAN_BACKEND_READ_TOKEN }}
+          XIAOAN_BACKEND_REF: main
+        run: node scripts/sync-fixed-fallback.mjs
       - name: Focused regression and type checks
         run: |
           node --test tests/*.test.cjs

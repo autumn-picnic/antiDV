@@ -60,6 +60,14 @@ function load(file) {
     if (name === '../utils/stream-renderer') return { createStreamRenderer: append => ({ push: append, finish: async () => {}, cancel() {} }) }
     if (name === '../utils/conversation-title') return load('utils/conversation-title.ts')
     if (name === '../lib/auth/guest-history') return load('lib/auth/guest-history.ts')
+    if (name === '../lib/chat/local-fallback') {
+      const file = path.resolve(__dirname, '../lib/chat/local-fallback.ts')
+      const fallbackModule = new Module(file, module)
+      fallbackModule.filename = file
+      fallbackModule.paths = Module._nodeModulePaths(path.dirname(file))
+      fallbackModule._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, file)
+      return fallbackModule.exports
+    }
     if (name.startsWith('@/')) return load(`${name.slice(2)}.ts`)
     return originalRequire(name)
   }

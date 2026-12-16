@@ -1,6 +1,9 @@
 /** Native contract: xiaoan/tech/chatflow/poc/API.md (Azure account mode). */
 export type SafetyLevel = 'normal' | 'unclear' | 'immediate_danger' | 'self_harm'
 export type GuardStatus = 'allow' | 'block' | 'inconclusive'
+/** SSE `stage` values. Must never reveal topic, capsule or safety level. */
+export type ReplyStage = 'understand' | 'protect' | 'prepare' | 'compose' | 'check'
+export interface StageUpdate { stage: ReplyStage, redactedCount?: number }
 
 export interface GuardDiagnostic {
   status: GuardStatus
@@ -38,7 +41,29 @@ export interface ChatDebug {
   timings?: Record<string, number | null>
 }
 
-export type DebugChatItem = import('./app').ChatItem & { historyTurn?: { id: string, number: number }, reasoning?: string, debug?: ChatDebug | null, fallback?: import('../service').FixedFallback }
+/** Client-only progress for the answer being generated; never persisted or exported. */
+export interface ReplyWaiting {
+  startedAt: number
+  /** Backend sent `start`: the message reached the server. */
+  received: boolean
+  stage?: ReplyStage
+  /** Exact number of redacted items reported by the backend; shown only when > 0. */
+  redactedCount?: number
+  /** Increments with each reasoning chunk; used only as a liveness pulse. */
+  activity: number
+}
+
+export type DebugChatItem = import('./app').ChatItem & {
+  historyTurn?: { id: string, number: number }
+  reasoning?: string
+  debug?: ChatDebug | null
+  fallback?: import('../service').FixedFallback
+  /** Question delivery shown under the user's bubble while a reply is pending or failed. */
+  delivery?: 'sending' | 'sent' | 'unsent'
+  waiting?: ReplyWaiting
+  /** Failed turn shown locally; the server may not have saved it. */
+  localFailure?: boolean
+}
 
 export interface ConversationSummary {
   id: string

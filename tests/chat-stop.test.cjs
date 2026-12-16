@@ -57,6 +57,14 @@ async function harness({ delayedCreate = false, delayedPaint = false } = {}) {
       return titleModule.exports
     }
     if (name === '../lib/auth/guest-history') { return { readHistoryState: () => null, writeHistoryState() {} } }
+    if (name === '../lib/chat/local-fallback') {
+      const file = path.resolve(__dirname, '../lib/chat/local-fallback.ts')
+      const fallbackModule = new Module(file, module)
+      fallbackModule.filename = file
+      fallbackModule.paths = Module._nodeModulePaths(path.dirname(file))
+      fallbackModule._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, file)
+      return fallbackModule.exports
+    }
     if (name === '../service') { return api }
     if (name === '../utils/stream-renderer') { return { createStreamRenderer(append) {
       const paint = deferred()
