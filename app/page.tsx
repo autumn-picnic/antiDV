@@ -145,7 +145,7 @@ const LandingPage: FC = () => {
       </section>
 
       <section id="message" className="home-message" aria-labelledby="message-title">
-        <h2 id="message-title">有话想对我们说</h2>
+        <h2 id="message-title" className="sr-only">有话想对我们说</h2>
         <div className="home-message-intro">
           <p>用得不顺、答得不对、或者你想到了小安该改的地方——都欢迎告诉我们！</p>
           <p>你的安全和隐私是第一位的</p>
