@@ -58,8 +58,8 @@ async function request(path: string, init: RequestInit = {}) {
   return response
 }
 
-export async function createConversation(signal?: AbortSignal): Promise<{ conversation_id: string }> {
-  const data = await (await request('/conversations', { method: 'POST', signal })).json()
+export async function createConversation(signal?: AbortSignal, temporary = false): Promise<{ conversation_id: string, policy?: import('../types/privacy').ConversationPolicy }> {
+  const data = await (await request(`/conversations${temporary ? '?temporary=true' : ''}`, { method: 'POST', signal })).json()
   if (typeof data.conversation_id !== 'string' || !data.conversation_id) { throw new ChatApiError(502, '会话服务返回格式无效') }
   return data
 }

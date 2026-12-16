@@ -13,9 +13,9 @@ import ChatDrawer from '@/app/components/chat/drawer'
 import Chat from '@/app/components/chat'
 import ResourcePanel from '@/app/components/resource-panel'
 import useChatflow from '@/hooks/use-chatflow'
-import MemoryManager from '@/app/components/memory/memory-manager'
 import AccountControls from '@/app/components/account/account-controls'
 import PrivacyControls from '@/app/components/privacy/privacy-controls'
+import MemoryManager from '@/app/components/memory/memory-manager'
 import { isFeedbackAdminEmail } from '@/lib/auth/policy'
 import DebugPanel, { GuardSummary } from '@/app/components/chat/debug-panel'
 import { setLocaleOnClient } from '@/i18n/client'
@@ -32,8 +32,8 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
   const guestPrompt = useGuestLoginPrompt(Boolean(isSignedIn))
   const [drawer, setDrawer] = useState<'history' | 'resources' | 'reading' | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
-  const [memoryOpen, setMemoryOpen] = useState(false)
   const [privacyOpen, setPrivacyOpen] = useState(false)
+  const [memoryOpen, setMemoryOpen] = useState(false)
   const [composerTarget, setComposerTarget] = useState<HTMLDivElement | null>(null)
   const { operation, prepareConversation, nextPage, conversationList, conversationId: currConversationId, conversationPolicy, chatList, busy, isResponding, failure, send: handleSend, selectConversation, remove: handleDeleteConversation, clearAll: handleClearAll, recover, retry, stop, review, reviewError, debugEnabled, historyImport, dismissHistoryImportError, retryHistoryImport, hasOlderHistory, loadOlderHistory } = useChatflow({ authReady: isLoaded, signedIn: Boolean(isSignedIn), debug: automaticDebug, onCompleted: guestPrompt.completed, historyOpen: drawer === 'history', authKey: user?.id, historyReturn })
   const conversationName = conversationList.find(item => item.id === currConversationId)?.name || '和小安聊聊'
@@ -117,7 +117,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
 
   useEffect(() => {
     setPrivacyOpen(isLoaded && initialSettings === 'privacy')
-    setMemoryOpen(Boolean(isSignedIn) && initialSettings === 'memory')
+    setMemoryOpen(isLoaded && isSignedIn && initialSettings === 'memory')
   }, [initialSettings, isLoaded, isSignedIn])
 
   const openPrivacy = async () => {
@@ -148,16 +148,15 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
       <div className="chat-skip-links"><a href="#chat-content">跳到对话内容</a><a href="#chat-input">跳到输入框</a></div>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only"><span key={`${operation?.id}:${operation?.kind}:${announcement}`}>{announcement}</span></div>
       <div aria-live="polite" aria-atomic="true" className="sr-only">{fullAnnouncement}</div>
-      {memoryOpen && isSignedIn && <MemoryManager key={currConversationId} conversationId={currConversationId} conversationName={conversationName} disabled={busy || isResponding || Boolean(failure?.needsRecovery)} onClose={() => setMemoryOpen(false)} onSend={text => { setMemoryOpen(false); void handleSend(text) }} />}
       <Header
         title={APP_INFO.title}
         isSidebarOpen={drawer === 'history'}
         isResourceOpen={drawer === 'resources'}
         onShowSideBar={() => setDrawer(value => value === 'history' ? null : 'history')}
         onShowResourcePanel={() => setDrawer(value => value === 'resources' ? null : 'resources')}
-        onCreateNewChat={() => void handleConversationIdChange('-1')}
+        onCreateNewChat={temporary => { if (temporary) { void prepareConversation(true) } else { void handleConversationIdChange('-1') } }}
         hasSetInputs
-        accountControls={<AccountControls onOpenReading={() => setDrawer('reading')} onImportGuestHistory={() => void retryHistoryImport(false)} onMenuOpen={() => setDrawer(null)} onRegister={guestPrompt.open} onOpenPrivacy={() => { setMemoryOpen(false); void openPrivacy() }} onOpenMemory={() => { setPrivacyOpen(false); setMemoryOpen(true) }} />}
+        accountControls={<AccountControls onOpenReading={() => setDrawer('reading')} onImportGuestHistory={() => void retryHistoryImport(false)} onMenuOpen={() => setDrawer(null)} onRegister={guestPrompt.open} onOpenPrivacy={() => { setMemoryOpen(false); void openPrivacy() }} />}
 
       />
       {isLoaded && isSignedIn && <AnalysisConsentCompletion key={user?.id} />}
@@ -168,6 +167,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
           <button type='button' className='min-h-11 min-w-11 underline' onClick={dismissHistoryImportError}>关闭</button>
         </>}
       </div>}
+      {memoryOpen && isSignedIn && <MemoryManager key={currConversationId} conversationId={currConversationId} conversationName={conversationName} disabled={busy || isResponding || Boolean(failure?.needsRecovery)} onClose={() => setMemoryOpen(false)} onSend={text => { setMemoryOpen(false); void handleSend(text) }} />}
       {guestPrompt.visible && isLoaded && <GuestLoginPrompt onContinue={guestPrompt.dismiss} conversationId={currConversationId} />}
       <div ref={contentRef} className="flex min-h-0 flex-1 overflow-hidden">
         {/* main + resource panel */}
@@ -196,6 +196,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
                   key={isSignedIn ? 'account' : 'guest'}
                   open={privacyOpen}
                   onOpenChange={setPrivacyOpen}
+                  onOpenMemory={() => { setPrivacyOpen(false); setMemoryOpen(true) }}
                   conversationId={currConversationId}
                   initialPolicy={conversationPolicy}
                   signedIn={Boolean(isSignedIn)}

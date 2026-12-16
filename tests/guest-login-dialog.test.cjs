@@ -129,7 +129,7 @@ test('signed-in header shows only the Clerk username, never a nickname or first 
   assert.equal(header(), '已登录')
 })
 
-test('account info entry reveals the login email and registered username', () => {
+test('signed-in menu opens account management without a duplicate account info entry', () => {
   signedIn = true
   clerkUser = {
     firstName: 'Existing name',
@@ -141,20 +141,10 @@ test('account info entry reveals the login email and registered username', () =>
   }
   const runner = mount(Controls, {})
   assert.equal(button(runner, '账号管理').props['aria-haspopup'], 'dialog')
-  const entry = button(runner, '账号信息')
-  assert.equal(entry.props['aria-expanded'], false)
+  assert.ok(!nodes(runner.tree).some(node => node.props.children === '账号信息'))
   assert.ok(!nodes(runner.tree).some(node => node.type === 'dl'))
-  entry.props.onClick(); runner.render()
-  assert.equal(button(runner, '账号信息').props['aria-expanded'], true)
-  const values = nodes(runner.tree).filter(node => node.type === 'dd').map(node => node.props.children)
-  assert.deepEqual(values, ['qiuyou@example.com', 'qiuyou'])
-  button(runner, '账号管理').props.onClick(); runner.render()
+  button(runner, '账号管理').props.onClick()
   assert.equal(profileOpens.length, 1)
-  assert.equal(button(runner, '账号信息').props['aria-expanded'], false)
-  entry.props.onClick(); runner.render()
-  clerkUser = { publicMetadata: {}, unsafeMetadata: {} }
-  runner.render()
-  assert.deepEqual(nodes(runner.tree).filter(node => node.type === 'dd').map(node => node.props.children), ['未绑定邮箱', '未设置用户名'])
 })
 
 test('account control announces loading until Clerk confirms the login state', () => {

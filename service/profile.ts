@@ -20,7 +20,7 @@ export interface Profile {
   outcomes: ProfileItem[]
 }
 
-export type ProfileAction = { action: 'set_enabled', enabled: boolean }
+export type ProfileAction = { action: 'set_enabled', enabled: boolean } | { action: 'pause' }
   | { action: 'clear' | 'export' }
   | { action: 'delete_item', item_id: string }
   | { action: 'delete_alias' | 'confirm_alias', item_id: string, alias_value: string }
@@ -54,5 +54,12 @@ export async function changeProfile(signal: AbortSignal, version: number, action
     || (action.action === 'export' ? !data.export : data.status !== 'updated')) {
     throw new Error('跨对话记忆操作结果无法确认。')
   }
+  return data
+}
+export async function fetchManualMemory(signal: AbortSignal): Promise<{ version: number, expires_at: number | null, items: string[] }> {
+  const response = await fetch('/v1/me/privacy/manual', { credentials: 'same-origin', cache: 'no-store', signal })
+  if (!response.ok) { throw new ChatApiError(response.status, '手动记忆暂时无法读取。') }
+  const data = await response.json()
+  if (!Number.isSafeInteger(data.version) || !Array.isArray(data.items) || !data.items.every((item: unknown) => typeof item === 'string')) { throw new ChatApiError(502, '手动记忆状态无法确认。') }
   return data
 }

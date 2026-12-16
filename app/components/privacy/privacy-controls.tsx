@@ -15,7 +15,7 @@ import { buttonClass } from './privacy-form-styles'
 
 function message(error: unknown) { return error instanceof ChatApiError ? error.message : '设置暂时不可用，你仍可继续聊天' }
 
-export default function PrivacyControls({ conversationId, signedIn, authReady, busy, completedId, refreshConversation, initialPolicy, open, onOpenChange }: {
+export default function PrivacyControls({ conversationId, signedIn, authReady, busy, completedId, refreshConversation, initialPolicy, open, onOpenChange, onOpenMemory }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   conversationId: string
@@ -25,6 +25,7 @@ export default function PrivacyControls({ conversationId, signedIn, authReady, b
   completedId?: string
   refreshConversation: () => Promise<void>
   initialPolicy?: ConversationPolicy | null
+  onOpenMemory: () => void
 }) {
   const [options, setOptions] = useState<PrivacyOptions | null>(null)
   const [status, setStatus] = useState<PrivacyStatus | null>(null)
@@ -94,6 +95,9 @@ export default function PrivacyControls({ conversationId, signedIn, authReady, b
   return <div className='mt-2 text-center text-xs leading-5 text-[#65594F]'>
     {pending && <p role='status'>恢复保护记录仍在同步，尚未确认完成。</p>}
     {open && <PrivacyDialog onClose={() => setOpen(false)} saving={saving}>
+      <section data-privacy-tab='history' aria-labelledby='privacy-history-title'>
+      <h3 id='privacy-history-title' className='mb-2 text-base font-semibold'>聊天记录</h3>
+      <p className='mb-2 text-sm leading-6'>保存聊天记录后，你可以在历史对话中查看和继续之前的聊天。</p>
       <p className='mb-2 text-sm leading-6'>尽量不要输入真实姓名、身份证号、电话或详细住址等个人敏感信息。</p>
       <p className='mb-2 text-sm leading-6' aria-live='polite'>{fineprint}</p>
       {!signedIn && <p className='mb-2 text-sm leading-6'>游客对话最长保留到访问凭证到期。</p>}
@@ -115,7 +119,8 @@ export default function PrivacyControls({ conversationId, signedIn, authReady, b
             }
           })} />
         : <p className='mt-4 text-sm'>正在确认本次对话的保存策略；暂时无法修改时仍可继续聊天。</p>}
-      <section className='mt-6 border-t border-[#E6DDD5] pt-4' aria-labelledby='personal-fields-title'>
+      </section>
+      <section data-privacy-tab='personal' className='border-t border-[#E6DDD5] pt-4' aria-labelledby='personal-fields-title'>
         <h3 id='personal-fields-title' className='font-semibold'>允许保存哪些个人信息</h3>
         <p className='mt-2 text-sm leading-6'>各项默认不授权，分别设置期限。地区由你主动选择，系统不会通过浏览器或 IP 识别。称呼可用昵称，无需真实姓名。</p>
         {!signedIn
@@ -135,10 +140,18 @@ export default function PrivacyControls({ conversationId, signedIn, authReady, b
               : <p className='mt-3 text-sm'>个人信息保存服务暂时不可用，你仍可继续聊天。</p>
             : <p className='mt-3 text-sm'>授权状态正在确认，尚未修改任何授权。</p>}
       </section>
-      <DataSection key={String(signedIn)} reload={reload} disabled={saving || busy} mutate={mutate} />
-      <AnalysisSection signedIn={signedIn} disabled={saving || busy} reload={reload} mutate={mutate} />
-      <ProfileSection signedIn={signedIn} disabled={saving || busy} temporary={policy?.mode === 'ephemeral'} reload={reload} mutate={mutate} />
-      <AccountSection signedIn={signedIn} disabled={saving || busy} />
+      <section data-privacy-tab='memory' className='space-y-4 border-t border-[#E6DDD5] pt-4' aria-labelledby='privacy-memory-title'>
+        <h3 id='privacy-memory-title' className='text-base font-semibold'>记忆</h3>
+        <p className='text-sm leading-6'>跨对话记忆会帮助小安在新的对话中延续已经了解的情况。你可以关闭自动记忆，也可以查看和管理已经保存的内容。</p>
+        <ProfileSection signedIn={signedIn} disabled={saving || busy} temporary={policy?.mode === 'ephemeral'} reload={reload} mutate={mutate} />
+        {signedIn && <button type='button' className={buttonClass} disabled={busy} onClick={onOpenMemory}>查看和管理当前对话的记忆</button>}
+      </section>
+      <section data-privacy-tab='data' className='space-y-4 border-t border-[#E6DDD5] pt-4' aria-labelledby='privacy-data-title'>
+        <h3 id='privacy-data-title' className='text-base font-semibold'>数据与账号</h3>
+        <DataSection key={String(signedIn)} reload={reload} disabled={saving || busy} mutate={mutate} />
+        <AnalysisSection signedIn={signedIn} disabled={saving || busy} reload={reload} mutate={mutate} />
+        <AccountSection signedIn={signedIn} disabled={saving || busy} />
+      </section>
     </PrivacyDialog>}
   </div>
 }

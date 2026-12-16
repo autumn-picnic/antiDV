@@ -52,10 +52,9 @@ export default function MemoryManager({ conversationId, conversationName, disabl
   useEffect(() => {
     const element = dialog.current
     const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    element?.showModal()
+    if (element && !element.open) { element.showModal() }
     void load()
-    return () => { request.current?.abort(); element?.close(); document.body.style.overflow = overflow }
+    return () => { request.current?.abort(); if (element?.open) { element.close() }; document.body.style.overflow = overflow }
     // The parent keys this dialog by conversation and identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

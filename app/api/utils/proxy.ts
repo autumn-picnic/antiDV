@@ -13,7 +13,7 @@ function allowedMethods(path: string): string[] {
   if (path === '/v1/me/deletion') { return ['GET'] }
   if (path === '/v1/me/memory/profile') { return ['GET'] }
   if (path === '/v1/me/memory/profile/actions') { return ['POST'] }
-  if (path === '/v1/privacy/options' || path === '/v1/me/privacy') { return ['GET'] }
+  if (path === '/v1/privacy/options' || path === '/v1/me/privacy' || path === '/v1/me/privacy/manual') { return ['GET', 'PATCH'] }
   if (/^\/v1\/me\/privacy\/(?:region|nickname|preferences)$/.test(path)) { return ['PATCH'] }
   if (/^\/v1\/conversations\/[a-zA-Z0-9_-]+\/policy$/.test(path)) { return ['GET', 'PATCH'] }
   if (/^\/v1\/conversations\/[a-zA-Z0-9_-]+\/memory$/.test(path)) { return ['GET'] }

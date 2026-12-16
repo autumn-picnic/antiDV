@@ -420,13 +420,14 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     finally { finish() }
   }
 
-  async function prepareConversation() {
+  async function prepareConversation(temporary = false) {
     if (conversationId !== '-1') { return conversationId }
     if (!start()) { return null }
     try {
-      const created = await createConversation(controller.current!.signal)
+      const created = await createConversation(controller.current!.signal, temporary)
       if (!mounted.current) { return null }
       setConversationId(created.conversation_id)
+      setPolicyView(created.policy ? { conversation_id: created.conversation_id, policy: created.policy } : null)
       setConversationList(list => [{ id: created.conversation_id, name: '新对话', inputs: null, introduction: '' }, ...list])
       return created.conversation_id
     }

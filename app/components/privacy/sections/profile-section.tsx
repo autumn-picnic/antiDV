@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { changeProfile, fetchProfile, type Profile, type ProfileAction } from '@/service/profile'
+import { changeProfile, fetchManualMemory, fetchProfile, type Profile, type ProfileAction } from '@/service/profile'
 import { buttonClass, inputClass } from '../privacy-form-styles'
 
 export default function ProfileSection({ signedIn, disabled, temporary, reload, mutate }: {
@@ -8,6 +8,8 @@ export default function ProfileSection({ signedIn, disabled, temporary, reload, 
 }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [error, setError] = useState(false)
+  const [manualNote, setManualNote] = useState('')
+  const [manual, setManual] = useState<{ version: number, expires_at: number | null, items: string[] } | null>(null)
   const [rename, setRename] = useState<{ itemId: string, alias: string, value: string } | null>(null)
   const [confirm, setConfirm] = useState<{ action: ProfileAction, message: string } | null>(null)
   useEffect(() => {
@@ -17,6 +19,7 @@ export default function ProfileSection({ signedIn, disabled, temporary, reload, 
     setError(false)
     setConfirm(null)
     setRename(null)
+    void fetchManualMemory(controller.signal).then(setManual).catch(() => {})
     void fetchProfile(controller.signal).then(value => {
       if (!controller.signal.aborted) { setProfile(value) }
     }).catch(() => {
@@ -28,6 +31,11 @@ export default function ProfileSection({ signedIn, disabled, temporary, reload, 
   function run(action: ProfileAction) {
     if (!profile) { return }
     void mutate(async (signal) => {
+      if (action.action === 'set_enabled' && !action.enabled) {
+        await changeProfile(signal, profile.version, { action: 'pause' })
+        if (!signal.aborted) { setProfile(await fetchProfile(signal)); setConfirm(null) }
+        return
+      }
       const result = await changeProfile(signal, profile.version, action)
       if (signal.aborted) { return }
       if (action.action === 'export') {
@@ -46,6 +54,15 @@ export default function ProfileSection({ signedIn, disabled, temporary, reload, 
     })
   }
 
+  async function saveManual(items: string[]) {
+    if (!manual || disabled || items.length > 12) { return }
+    await mutate(async signal => {
+      const response = await fetch('/v1/me/privacy/manual', { method: 'PATCH', credentials: 'same-origin', cache: 'no-store', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: manual.version, allowed: items.length > 0, value: items.length ? { items } : undefined, retention_days: 30 }) })
+      if (!response.ok) { throw new Error('手动记忆暂时无法保存，请刷新后重试。') }
+      const data = await response.json()
+      if (!signal.aborted && Number.isSafeInteger(data.version) && Array.isArray(data.items)) { setManual(data); setManualNote('') }
+    })
+  }
   const items = profile ? [...profile.people, ...profile.notes, ...profile.boundaries, ...profile.outcomes] : []
   return <section className='mt-6 space-y-3 border-t border-[#E6DDD5] pt-4' aria-labelledby='profile-memory-title'>
     <h3 id='profile-memory-title' className='font-semibold'>跨对话记忆</h3>
@@ -53,7 +70,7 @@ export default function ProfileSection({ signedIn, disabled, temporary, reload, 
       : error ? <p role='alert' className='text-sm'>暂时无法读取跨对话记忆。请刷新状态。</p>
         : !profile ? <p role='status' className='text-sm'>正在读取跨对话记忆…</p>
           : <>
-            <p className='text-sm'>小安可以使用跨对话记忆接续之前谈过的情况。关闭时会清除已整理的内容。当前对话的整理结果可以在「记忆管理」查看。</p>
+            <p className='text-sm'>小安可以使用跨对话记忆接续之前谈过的情况。关闭后暂停使用和更新，重新开启后从之后的对话重新整理。</p>
             {temporary && <p className='text-sm'>当前为临时对话，跨对话记忆暂停使用和更新。</p>}
             <p className='text-sm'>{profile.exists ? (profile.enabled ? '保存跨对话记忆已开启。' : '保存跨对话记忆已关闭。') : '尚未建立跨对话记忆。首次使用时默认开启，你也可以现在关闭。'}</p>
             {confirm ? <div className='space-y-2'>
@@ -64,13 +81,23 @@ export default function ProfileSection({ signedIn, disabled, temporary, reload, 
               </div>
             </div> : <div className='flex flex-wrap gap-2'>
               <button type='button' className={buttonClass} disabled={disabled} onClick={() => {
-                const enabled = profile.exists && !profile.enabled
+                const enabled = !profile.enabled
                 if (enabled) { run({ action: 'set_enabled', enabled }) }
-                else { setConfirm({ action: { action: 'set_enabled', enabled }, message: '关闭并清除全部跨对话记忆？' }) }
-              }}>{profile.exists && !profile.enabled ? '开启保存' : '关闭保存'}</button>
-              <button type='button' className={buttonClass} disabled={disabled || !items.length} onClick={() => setConfirm({ action: { action: 'clear' }, message: '清除已整理的跨对话记忆？清除后会按当前设置继续整理。' })}>清除内容</button>
+                else { run({ action: 'pause' }) }
+              }}>{profile.enabled ? '暂停自动记忆' : '开启自动记忆'}</button>
+              <button type='button' className={buttonClass} disabled={disabled || !items.length} onClick={() => setConfirm({ action: { action: 'clear' }, message: '清除全部已整理的跨对话记忆？此操作无法撤销。' })}>清除全部记忆</button>
               <button type='button' className={buttonClass} disabled={disabled || !profile.exists} onClick={() => run({ action: 'export' })}>导出</button>
             </div>}
+            <div className='space-y-2 rounded-lg border border-[#E6DDD5] p-3'>
+              <h4 className='font-medium'>手动保存的记忆</h4>
+              <p className='text-xs'>内容仅供小安在之后的对话中参考，有效期 30 天。每条不超过 300 字，最多 12 条。</p>
+              {manual?.items.map((item, index) => <div key={`${manual.version}-${index}`} className='flex items-start justify-between gap-2 text-sm'><span>{item}</span><button type='button' className={buttonClass} disabled={disabled} onClick={() => void saveManual(manual.items.filter((_, i) => i !== index))}>删除</button></div>)}
+              <form className='space-y-2' onSubmit={event => { event.preventDefault(); if (manualNote.trim() && manual) { void saveManual([...manual.items, manualNote.trim()]) } }}>
+                <label className='block text-sm' htmlFor='manual-memory-note'>添加一条记忆</label>
+                <textarea id='manual-memory-note' className={inputClass} rows={2} maxLength={300} value={manualNote} onChange={event => setManualNote(event.target.value)} placeholder='例如：我希望回答简短一些。' />
+                <button type='submit' className={buttonClass} disabled={disabled || !manualNote.trim() || (manual?.items.length ?? 12) >= 12}>保存</button>
+              </form>
+            </div>
             <details className='space-y-2 text-sm'>
               <summary className='cursor-pointer'>查看已整理的内容</summary>
               {!items.length && <p>暂无已整理的内容。</p>}

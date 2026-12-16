@@ -1,16 +1,13 @@
 'use client'
 import { useClerk, useUser } from '@clerk/nextjs'
 import Link from 'next/link'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { isFeedbackAdminEmail } from '@/lib/auth/policy'
 import { signOutAndClear } from '@/app/components/quick-exit'
 
-export default function AccountControls({ onOpenReading, onOpenPrivacy, onOpenMemory, onRegister, onMenuOpen, onImportGuestHistory }: { onOpenReading?: () => void, onImportGuestHistory?: () => void, onMenuOpen?: () => void, onOpenPrivacy: () => void, onOpenMemory: () => void, onRegister: () => void }) {
+export default function AccountControls({ onOpenReading, onOpenPrivacy, onRegister, onMenuOpen, onImportGuestHistory }: { onOpenReading?: () => void, onImportGuestHistory?: () => void, onMenuOpen?: () => void, onOpenPrivacy: () => void, onRegister: () => void }) {
   const { user, isLoaded, isSignedIn } = useUser()
   const clerk = useClerk()
-  const [showAccountInfo, setShowAccountInfo] = useState(false)
-  const accountInfoId = useId()
-  const loginEmail = user?.primaryEmailAddress?.emailAddress || user?.emailAddresses?.[0]?.emailAddress || ''
   const username = user?.username?.trim() || ''
 
   const menu = useRef<HTMLDetailsElement>(null)
@@ -54,7 +51,6 @@ export default function AccountControls({ onOpenReading, onOpenPrivacy, onOpenMe
           menu.current.querySelector('summary')?.focus()
         }
         if (!isSignedIn) { return onRegister() }
-        setShowAccountInfo(false)
         clerk.openUserProfile({ appearance: { variables: { colorPrimary: '#80583F' } } })
       }}>账号管理</button>
       {onOpenReading && <button type="button" aria-haspopup="dialog" onClick={() => {
@@ -66,14 +62,6 @@ export default function AccountControls({ onOpenReading, onOpenPrivacy, onOpenMe
       }}>聊天设置</button>}
       <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onOpenPrivacy() }}>隐私与保存</button>
       {isSignedIn && <>
-        <button type='button' aria-expanded={showAccountInfo} aria-controls={accountInfoId} onClick={() => setShowAccountInfo(!showAccountInfo)}>账号信息</button>
-        {showAccountInfo && <div id={accountInfoId}>
-          <dl className='space-y-1 px-3 pb-2 text-sm'>
-            <div><dt className='text-[#80583F]'>登录邮箱</dt><dd className='break-all'>{loginEmail || '未绑定邮箱'}</dd></div>
-            <div><dt className='text-[#80583F]'>用户名</dt><dd className='break-all'>{username || '未设置用户名'}</dd></div>
-          </dl>
-        </div>}
-        <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onOpenMemory() }}>记忆管理</button>
         {onImportGuestHistory && <button type="button" onClick={() => { if (menu.current) { menu.current.open = false }; onImportGuestHistory() }}>将本设备旧游客记录关联到账号</button>}
         {user?.publicMetadata.role === 'admin' && isFeedbackAdminEmail(user.primaryEmailAddress?.emailAddress, user.primaryEmailAddress?.verification?.status === 'verified') && <Link href="/feedback">反馈管理</Link>}
         <button type="button" onClick={signOutAndClear}>退出并清除此设备登录</button>
