@@ -297,25 +297,23 @@
 
 .home-screen-2 .home-hero-title, .home-intro > .home-welcome-description {
   position: relative;
-  padding: clamp(24px, 3vw, 36px) 10%;
-  background: #fdfbf6;
+  background: #fdfbf5;
   border-radius: 20px;
 }
 
 .home-screen-2 .home-hero-title {
   color: var(--color-text);
-  font-size: clamp(32px, 5.35vw, 62px);
+  font-size: 32px;
   line-height: 1.35;
   text-align: center;
-  margin-bottom: clamp(32px, 7.25vw, 84px);
+  margin-bottom: 24px;
 }
 
 .home-intro > .home-welcome-description {
   color: var(--color-text);
-  font-size: clamp(16px, 2.16vw, 25px);
+  font-size: clamp(15px, 4.6vw, 19px);
   font-weight: 400;
   line-height: 1.7;
-  letter-spacing: 0.06em;
 }
 
 .home-screen-2 .home-intro > ::before {
@@ -334,8 +332,9 @@
 }
 
 .home-copy-line:first-child {
-  margin-bottom: 16px;
+  margin-bottom: 0.57em;
   font-size: 1.12em;
+  letter-spacing: 0.055em;
   font-weight: 600;
 }
 
@@ -378,9 +377,22 @@
   min-height: 3.125em;
 }
 
-@media (width >= 768px) {
+@media (width > 767px) {
+  /* The reference bubbles are 540px wide at 1x. Scale type with the column. */
+  .home-screen-2 .home-intro {
+    container-type: inline-size;
+  }
+
+  .home-screen-2 .home-hero-title {
+    padding: 6.7cqi 10%;
+    font-size: 11.48cqi;
+    margin-bottom: 15.56cqi;
+  }
+
   .home-screen-2 .home-intro > .home-welcome-description {
-    padding-inline: calc((100% - 16em) / 2);
+    padding: 6.67cqi 12.96%;
+    font-size: 4.63cqi;
+    letter-spacing: 0.06em;
   }
 
   .home-screen-2 > .home-scroll {
@@ -745,15 +757,6 @@
   .home-screen-2 .home-hero-title, .home-intro > .home-welcome-description {
     padding: 20px 5%;
     margin-left: 12px;
-  }
-
-  .home-intro > .home-welcome-description {
-    font-size: clamp(15px, 4.6vw, 19px);
-    letter-spacing: normal;
-  }
-
-  .home-screen-2 .home-hero-title {
-    margin-bottom: 24px;
   }
 
   .home-screen-2 .home-intro > ::before {
