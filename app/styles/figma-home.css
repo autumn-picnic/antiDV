@@ -368,10 +368,19 @@
   line-height: 1.35;
 }
 
+.figma-home :is(.home-values, .home-support) > h2 {
+  font-weight: 400;
+  margin-bottom: clamp(32px, 5.2vw, 64px);
+}
+
+.figma-home .home-values > h2 {
+  margin-bottom: clamp(32px, 6.5vw, 80px);
+}
+
 .home-values-grid, .home-support-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(16px, 2vw, 30px);
+  gap: clamp(16px, 2.5vw, 30px);
 }
 
 .home-value-card, .home-support-card, .home-knowledge-panel, .home-contact-grid {
@@ -397,32 +406,35 @@
 }
 
 .home-value-copy {
-  padding: 24px 8% 40px;
+  padding: 26px 9% 42px;
 }
 
 .home-value-copy h3 {
   text-align: center;
-  font-size: 25px;
+  font-size: clamp(22px, 2vw, 25px);
   font-weight: 600;
+  letter-spacing: 0.08em;
   margin-bottom: 12px;
 }
 
 .home-value-copy p, .home-support-copy p {
   color: var(--intro-muted);
-  line-height: 1.75;
+  font-weight: 400;
+  line-height: 1.7;
   font-size: 16px;
 }
 
 .home-support-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 2vw, 24px);
 }
 
 .home-support-card {
   display: grid;
-  grid-template-columns: 1fr 31%;
+  grid-template-columns: minmax(0, 1fr) 32%;
   align-items: center;
-  gap: 5%;
-  padding: 22px 5% 32px 8.5%;
+  gap: 8%;
+  padding: 22px 4% 36px 8.5%;
 }
 
 .home-support-card:hover, .home-support-card:focus-visible {
@@ -436,23 +448,27 @@
 }
 
 .home-support-copy h3 {
-  font-size: 19px;
-  font-weight: 700;
-  margin-bottom: 14px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: clamp(16px, 1.6vw, 20px);
+  font-weight: 600;
+  margin-bottom: 16px;
 }
 
 .home-support-number {
   display: inline-block;
   color: var(--color-coral);
-  margin-right: 8px;
-  font-size: clamp(56px, 6.6vw, 84px);
+  min-width: 42px;
+  font-weight: 400;
+  font-size: clamp(48px, 6.4vw, 80px);
   line-height: 1;
 }
 
 .home-support-arrow {
   margin-top: auto;
-  padding-top: 20px;
-  color: var(--color-coral);
+  padding-top: 16px;
+  color: var(--action-orange);
 }
 
 .home-support-art {
@@ -742,10 +758,13 @@
   }
 
   .home-support-card {
+    grid-template-columns: minmax(0, 1fr) 28%;
+    gap: 4%;
     padding: 20px;
   }
 
   .home-support-copy h3 {
+    gap: 6px;
     font-size: 16px;
   }
 
@@ -1029,8 +1048,9 @@
     font-size: 13px;
   }
 
-  .home-support-copy h3 {
-    flex-wrap: wrap;
+  .home-support-number {
+    min-width: 0;
+    font-size: 38px;
   }
 }
 
