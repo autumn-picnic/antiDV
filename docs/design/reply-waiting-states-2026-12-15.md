@@ -12,13 +12,13 @@
 
 上线顺序：先发布本前端，再让后端开始发送 `stage`。
 
-```
+```text
 event: stage
 data: {"conversation_id":"…","response_id":"…","stage":"understand|protect|prepare|compose|check","redacted_count":2}
 ```
 
 | stage | 时机 | 前端文案 |
-|---|---|---|
+| --- | --- | --- |
 | understand | 开始脱敏／安全判断 | 小安在读你的消息… |
 | protect | 脱敏完成；`redacted_count` 为实际隐去数量（可为 0） | 同上，另显示「已隐去 N 处个人信息」（N>0） |
 | prepare | 路由与知识依据载入 | 在整理能帮到你的信息… |

@@ -19,8 +19,15 @@
 }
 
 @keyframes breathe {
-  0%, 100% { transform: scale(1); opacity: 0.4; }
-  50% { transform: scale(1.3); opacity: 0; }
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.4;
+  }
+
+  50% {
+    transform: scale(1.3);
+    opacity: 0;
+  }
 }
 
 @keyframes nudge {
@@ -66,7 +73,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   /* Text still changes; only motion is removed. */
-  .ring { animation: none; opacity: 0.5; }
+  .ring {
+    animation: none;
+    opacity: 0.5;
+  }
   .nudge { display: none; }
   .label { animation: none; }
 }
