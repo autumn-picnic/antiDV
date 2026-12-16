@@ -165,7 +165,8 @@ test('manual prompt is hidden when signed in', () => {
 
 
 for (const original of ['old', null]) {
-  test(`account return imports all history and restores ${original || 'the latest chat'}`, async () => {
+  test(`account return imports all history and restores ${original || 'the latest chat'}`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
     const storage = new Map(original ? [['xiaoan_guest_history_guest', original]] : [])
     globalThis.sessionStorage = { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }
     globalThis.window = { location: { href: 'https://example.com/chat?guestHistory=import' }, history: { replaceState() {} } }
@@ -184,6 +185,11 @@ for (const original of ['old', null]) {
       assert.equal(chat.value.conversationId, original || 'new')
       assert.deepEqual(chat.value.conversationList.map(row => row.id), ['new', 'old'])
       assert.equal(chat.value.historyImport.count, 2)
+      t.mock.timers.tick(2999)
+      assert.equal(chat.render().historyImport.count, 2)
+      t.mock.timers.tick(1)
+      assert.equal(chat.render().historyImport, null)
+      assert.equal(chat.value.conversationId, original || 'new')
     }
     finally {
       Object.assign(service, previous)
@@ -240,3 +246,35 @@ for (const mode of ['saved', 'unsaved', 'expired', 'switch']) {
     }
   })
 }
+
+test('empty import clears after 3s while loading and errors persist until resolved or dismissed', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const previous = service.claimGuestHistory
+  try {
+    const chat = hooks(() => useChatflow({ authReady: true, signedIn: true, authKey: 'user_test', onCompleted() {} }))
+    await new Promise(resolve => setImmediate(resolve))
+    service.claimGuestHistory = async () => ({ claimed_count: 0 })
+    await chat.value.retryHistoryImport(false)
+    assert.equal(chat.render().historyImport.count, 0)
+    t.mock.timers.tick(3000)
+    assert.equal(chat.render().historyImport, null)
+
+    await chat.value.retryHistoryImport(false)
+    chat.render()
+    service.claimGuestHistory = async () => { throw new Error('Offline') }
+    const pending = chat.value.retryHistoryImport(false)
+    chat.render()
+    t.mock.timers.tick(4000)
+    assert.equal(chat.render().historyImport.status, 'loading')
+    await pending
+    chat.render()
+    t.mock.timers.tick(4000)
+    assert.equal(chat.render().historyImport.status, 'error')
+    chat.value.dismissHistoryImportError()
+    assert.equal(chat.render().historyImport, null)
+  }
+  finally {
+    if (previous) service.claimGuestHistory = previous
+    else delete service.claimGuestHistory
+  }
+})
