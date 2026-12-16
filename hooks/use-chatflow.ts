@@ -185,6 +185,14 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
   }
 
   useEffect(() => {
+    if (historyImport?.status !== 'success') { return }
+    const timer = setTimeout(() => {
+      setHistoryImport(current => current === historyImport ? null : current)
+    }, 3000)
+    return () => clearTimeout(timer)
+  }, [historyImport])
+
+  useEffect(() => {
     if (!authReady) { return }
     mounted.current = true
     lock.current = true
@@ -672,6 +680,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     hasOlderHistory: olderHistory?.id === conversationId,
     loadOlderHistory,
     historyImport,
+    dismissHistoryImportError: () => setHistoryImport(current => current?.status === 'error' ? null : current),
     retryHistoryImport,
     recover,
     retry: () => { if (failure?.query && !failure.needsRecovery) { void send(failure.query, { replaceFailed: true }) } },

@@ -35,7 +35,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
   const [memoryOpen, setMemoryOpen] = useState(false)
   const [privacyOpen, setPrivacyOpen] = useState(false)
   const [composerTarget, setComposerTarget] = useState<HTMLDivElement | null>(null)
-  const { operation, prepareConversation, nextPage, conversationList, conversationId: currConversationId, conversationPolicy, chatList, busy, isResponding, failure, send: handleSend, selectConversation, remove: handleDeleteConversation, clearAll: handleClearAll, recover, retry, stop, review, reviewError, debugEnabled, historyImport, retryHistoryImport, hasOlderHistory, loadOlderHistory } = useChatflow({ authReady: isLoaded, signedIn: Boolean(isSignedIn), debug: automaticDebug, onCompleted: guestPrompt.completed, historyOpen: drawer === 'history', authKey: user?.id, historyReturn })
+  const { operation, prepareConversation, nextPage, conversationList, conversationId: currConversationId, conversationPolicy, chatList, busy, isResponding, failure, send: handleSend, selectConversation, remove: handleDeleteConversation, clearAll: handleClearAll, recover, retry, stop, review, reviewError, debugEnabled, historyImport, dismissHistoryImportError, retryHistoryImport, hasOlderHistory, loadOlderHistory } = useChatflow({ authReady: isLoaded, signedIn: Boolean(isSignedIn), debug: automaticDebug, onCompleted: guestPrompt.completed, historyOpen: drawer === 'history', authKey: user?.id, historyReturn })
   const conversationName = conversationList.find(item => item.id === currConversationId)?.name || '和小安聊聊'
   const chatListDomRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLElement>(null)
@@ -163,7 +163,10 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
       {isLoaded && isSignedIn && <AnalysisConsentCompletion key={user?.id} />}
       {historyImport && <div role='status' className='flex flex-wrap items-center gap-2 px-4 py-2 text-sm'>
         <span>{historyImport.status === 'loading' ? '正在恢复聊天记录…' : historyImport.status === 'error' ? '游客聊天暂未导入' : historyImport.count ? `已导入 ${historyImport.count} 段游客聊天` : '此浏览器没有可导入的游客聊天'}</span>
-        {historyImport.status === 'error' && <button type='button' className='min-h-11 underline' onClick={() => void retryHistoryImport()}>重试</button>}
+        {historyImport.status === 'error' && <>
+          <button type='button' className='min-h-11 min-w-11 underline' onClick={() => void retryHistoryImport()}>重试</button>
+          <button type='button' className='min-h-11 min-w-11 underline' onClick={dismissHistoryImportError}>关闭</button>
+        </>}
       </div>}
       {guestPrompt.visible && isLoaded && <GuestLoginPrompt onContinue={guestPrompt.dismiss} conversationId={currConversationId} />}
       <div ref={contentRef} className="flex min-h-0 flex-1 overflow-hidden">
