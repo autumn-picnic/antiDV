@@ -4,6 +4,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const Module = require('node:module')
 const ts = require('typescript')
+// Generated before build from the backend (pnpm sync:fallback); tests follow whatever text is approved there.
+const approved = require('../lib/chat/fixed-fallback.generated.json')
 
 class ChatApiError extends Error {
   constructor(status, message, responseId, guard, code, fallback) {
@@ -60,6 +62,14 @@ async function chatHarness({ createError, sendError, reportError, currentView, s
       const titleModule = new Module(path.resolve(__dirname, '../utils/conversation-title.ts'), module)
       titleModule._compile(ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '../utils/conversation-title.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, titleModule.id)
       return titleModule.exports
+    }
+    if (name === '../lib/chat/local-fallback') {
+      const file = path.resolve(__dirname, '../lib/chat/local-fallback.ts')
+      const fallbackModule = new Module(file, module)
+      fallbackModule.filename = file
+      fallbackModule.paths = Module._nodeModulePaths(path.dirname(file))
+      fallbackModule._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, file)
+      return fallbackModule.exports
     }
     if (name === '../service') { return api }
     if (name === '../utils/stream-renderer') { return { createStreamRenderer: () => ({ push() {}, cancel() {}, finish: async () => {} }) } }
@@ -158,4 +168,47 @@ test('lost connection or unconfirmed fallback still requires record reconciliati
     assert.equal(harness.failure().needsRecovery, true)
     assert.equal(harness.chatList()[0].content, '原问题')
   }
+})
+
+test('failure without backend fallback keeps the user message and adds a local fixed reply', async () => {
+  const harness = await chatHarness({ sendError: new ChatApiError(0, '连接中断，请先检查会话记录', 'r1') })
+  await harness.hook.send('原问题')
+  const list = harness.chatList()
+  assert.deepEqual(list.map(item => [item.isAnswer, Boolean(item.localFailure)]), [[false, true], [true, true]])
+  assert.equal(list[0].content, '原问题')
+  assert.equal(list[0].delivery, undefined)
+  assert.equal(list[1].fallback.version, approved.version)
+  assert.equal(list[1].fallback.variant, 'neutral')
+  assert.equal(list[1].content, approved.message)
+  assert.equal(list[1].feedbackDisabled, true)
+  assert.equal(harness.failure().fallback, undefined)
+})
+
+test('creation failure marks the kept message as not delivered', async () => {
+  const harness = await chatHarness({ createError: new ChatApiError(503, '聊天服务不可用') })
+  await harness.hook.send('还没送达')
+  const list = harness.chatList()
+  assert.equal(list[0].content, '还没送达')
+  assert.equal(list[0].delivery, 'unsent')
+  assert.equal(list[1].fallback.version, approved.version)
+})
+
+test('too-long input stays visible with a fixed reply and is never sent', async () => {
+  const harness = await chatHarness()
+  const long = '长'.repeat(4001)
+  await harness.hook.send(long)
+  const list = harness.chatList()
+  assert.equal(list.length, 2)
+  assert.equal(list[0].content, long)
+  assert.equal(list[0].delivery, 'unsent')
+  assert.equal(list[1].fallback.version, approved.version)
+  assert.equal(harness.reports.length, 0)
+})
+
+test('retry replaces the failed local turn instead of duplicating it', async () => {
+  const fallback = { kind: 'fixed_support', version: 'approved-test', message: '固定支持', can_continue: true, resource_url: 'https://xiaoan.app/resources' }
+  const harness = await chatHarness({ sendError: new ChatApiError(503, '固定支持', 'r1', undefined, 'upstream_content_filtered', fallback) })
+  await harness.hook.send('原问题')
+  await harness.hook.send('原问题', { replaceFailed: true })
+  assert.deepEqual(harness.chatList().map(item => item.content), ['原问题', '固定支持'])
 })

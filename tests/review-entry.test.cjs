@@ -22,6 +22,7 @@ mod.require = name => {
   if (name === '@/app/components/base/streamdown-markdown') return { __esModule: true, default: ({ content }) => React.createElement('p', null, content) }
   if (name === '@/app/components/chat/failure-support') return { __esModule: true, default: ({ fallback }) => React.createElement('p', null, fallback.message) }
   if (name === '@/app/components/base/button' || name === './review-modal' || name === '../debug-panel' || name === '../loading-anim') return { __esModule: true, default: () => null }
+  if (name === '../waiting-status') return { __esModule: true, default: () => null, WaitingRing: () => null }
   return originalRequire(name)
 }
 mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText, filename)

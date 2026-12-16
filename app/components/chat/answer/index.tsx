@@ -16,6 +16,7 @@ import FailureSupport from '@/app/components/chat/failure-support'
 import Tooltip from '@/app/components/base/tooltip'
 import { randomString } from '@/utils/string'
 import LoadingAnim from '../loading-anim'
+import WaitingStatus, { WaitingRing } from '../waiting-status'
 import s from '../style.module.css'
 
 // Temporarily pause answer follow-up bubbles; set to true to restore them.
@@ -55,6 +56,7 @@ interface IAnswerProps {
   onDelete?: () => void
   onReview?: (messageId: string, review: { score: number, comment: string }) => Promise<void>
   debugEnabled?: boolean
+  onStop?: () => void
 }
 
 // The component needs to maintain its own state to control whether to display input component
@@ -68,6 +70,7 @@ const Answer: FC<IAnswerProps> = ({
   onDelete,
   onReview,
   debugEnabled,
+  onStop,
 }) => {
   const { id, content, feedback } = item
   const suggestedQuestions = item.fallback ? [] : item.suggestedQuestions ?? ['怎样辨认控制行为', '帮我梳理一下']
@@ -176,12 +179,7 @@ const Answer: FC<IAnswerProps> = ({
       )}
       <div className="chat-answer-author">
         <div className={`${s.answerIcon} w-8 h-8 shrink-0`} style={{ backgroundImage: `url(${brandAssets.avatar})`, backgroundSize: brandAssets.avatarSize, backgroundPosition: 'center' }} aria-hidden="true">
-          {isResponding
-            && (
-              <div className={s.typeingIcon}>
-                <LoadingAnim type="avatar" />
-              </div>
-            )}
+          {isResponding && !content && <WaitingRing activity={item.waiting?.activity ?? 0} />}
         </div>
         <span>小安</span><span className="chat-answer-number">{item.fallback ? '固定支持信息' : <>第 {number} 条回答</>}</span>
       </div>
@@ -189,14 +187,17 @@ const Answer: FC<IAnswerProps> = ({
         <div className={`${s.answerWrap} min-w-0`}>
           <div className={`${s.answer} relative text-sm text-gray-900`}>
             <div className="chat-answer-bubble overflow-x-auto">
-              {item.reasoning && (
+              {/* Raw reasoning can restate sensitive details; offer it only after the reply is done. */}
+              {item.reasoning && !isResponding && (
                 <details className="mb-3 rounded-lg border border-gray-200 text-sm text-gray-600">
                   <summary className="min-h-11 cursor-pointer px-3 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600">推理过程</summary>
                   <div className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words border-t border-gray-200 px-3 py-3">{item.reasoning}</div>
                 </details>
               )}
               {isResponding && !content
-                ? <div className="flex items-center justify-center w-6 h-5"><LoadingAnim type="text" /></div>
+                ? item.waiting
+                  ? <WaitingStatus waiting={item.waiting} onStop={onStop} />
+                  : <div className="flex items-center justify-center w-6 h-5"><LoadingAnim type="text" /></div>
                 : item.fallback ? <FailureSupport fallback={item.fallback} /> : <StreamdownMarkdown content={content} answer />}
               {item.userReview && (
                 <div className="mt-2 flex items-center gap-1.5 text-xs text-gray-500 border-t border-gray-200 pt-2">

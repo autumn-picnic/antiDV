@@ -723,3 +723,30 @@ test('guest handoff reads all existing history without requiring a conversation 
   }
   assert.deepEqual(await api.claimGuestHistory('flow', 'user_test'), { claimed_count: 2, current_id: null })
 })
+
+test('SSE stage events report progress with an exact redaction count only', async () => {
+  const stages = []
+  let text = ''
+  await api.readChatStream(stream(start
+    + frame('stage', { stage: 'protect', redacted_count: 2 })
+    + frame('stage', { stage: 'prepare', capsule_title: 'must-not-leak', safety_level: 'self_harm' })
+    + frame('stage', { stage: 'check', redacted_count: -1 })
+    + frame('stage', { stage: 'protect', redacted_count: 1.5 })
+    + frame('stage', { stage: 'routing_secret' })
+    + frame('delta', { delta: '回答' }) + done), 'c1', { onDelta: delta => { text += delta }, onStage: update => stages.push(update) })
+  assert.equal(text, '回答')
+  assert.deepEqual(stages, [
+    { stage: 'protect', redactedCount: 2 },
+    { stage: 'prepare', redactedCount: undefined },
+    { stage: 'check', redactedCount: undefined },
+    { stage: 'protect', redactedCount: undefined },
+  ])
+  assert.equal(JSON.stringify(stages).includes('must-not-leak'), false)
+})
+
+test('SSE ignores unknown informational events instead of failing the reply', async () => {
+  let text = ''
+  const completed = await api.readChatStream(stream(start + frame('future_hint', { anything: 1 }) + frame('delta', { delta: 'A' }) + done), 'c1', { onDelta: delta => { text += delta } })
+  assert.equal(text, 'A')
+  assert.equal(completed.safety_level, 'unclear')
+})

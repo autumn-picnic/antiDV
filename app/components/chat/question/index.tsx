@@ -2,6 +2,7 @@
 import type { FC } from 'react'
 import React from 'react'
 import type { IChatItem } from '../type'
+import type { DebugChatItem } from '@/types/chatflow'
 import s from '../style.module.css'
 
 import StreamdownMarkdown from '@/app/components/base/streamdown-markdown'
@@ -11,9 +12,10 @@ type IQuestionProps = Pick<IChatItem, 'id' | 'content' | 'useCurrentUserAvatar'>
   number?: number
   files?: IChatItem['message_files']
   onDelete?: () => void
+  delivery?: DebugChatItem['delivery']
 }
 
-const Question: FC<IQuestionProps> = ({ id, number = 1, content, useCurrentUserAvatar, files, onDelete }) => {
+const Question: FC<IQuestionProps> = ({ id, number = 1, content, useCurrentUserAvatar, files, onDelete, delivery }) => {
   const userName = ''
   return (
     <article data-question className='flex items-start justify-end' key={id} aria-labelledby={`question-title-${id}`}>
@@ -45,6 +47,8 @@ const Question: FC<IQuestionProps> = ({ id, number = 1, content, useCurrentUserA
             <StreamdownMarkdown content={content} />
           </div>
         </div>
+        {delivery === 'sent' && <p className='chat-question-delivery'><svg aria-hidden='true' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2.5' strokeLinecap='round' strokeLinejoin='round'><path d='M5 12l5 5L20 7' /></svg>已送达</p>}
+        {delivery === 'unsent' && <p className='chat-question-delivery chat-question-delivery-unsent'>未送达</p>}
       </div>
     </article>
   )

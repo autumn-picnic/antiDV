@@ -109,7 +109,8 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
     }
     if (operation.kind === 'stopped') { setAnnouncement('已停止回复，已生成的内容仍可阅读。') }
     if (operation.kind === 'failed') {
-      setAnnouncement(failure?.fallback ? '小安暂时无法完成回复，已显示固定支持信息和三个求助资源。' : '')
+      // Every failed turn now keeps the user's message and shows a fixed reply with resources.
+      setAnnouncement('小安暂时无法完成回复，你的消息仍在对话中，已显示固定支持信息和求助资源。')
       setFullAnnouncement('')
     }
   }, [operation, failure?.fallback])

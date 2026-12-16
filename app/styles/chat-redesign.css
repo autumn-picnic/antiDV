@@ -541,3 +541,19 @@
     max-width: calc(100vw - 96px);
   }
 }
+
+/* Delivery hint under the user's latest message (waiting or failed turns only). */
+.chat-question-delivery {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-muted, #6d6581);
+}
+
+.chat-question-delivery-unsent {
+  color: var(--color-link, #a33e1c);
+}

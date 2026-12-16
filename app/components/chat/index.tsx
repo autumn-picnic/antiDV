@@ -316,6 +316,7 @@ const Chat: FC<IChatProps> = ({
               onDelete={onDeleteMessage ? () => onDeleteMessage(item.id) : undefined}
               onReview={onReview}
               debugEnabled={debugEnabled}
+              onStop={isLast && onStop ? handleStop : undefined}
             />
           }
           return (
@@ -326,6 +327,7 @@ const Chat: FC<IChatProps> = ({
               content={item.content}
               useCurrentUserAvatar={useCurrentUserAvatar}
               files={item.message_files}
+              delivery={item.delivery}
               onDelete={onDeleteMessage ? () => onDeleteMessage(item.id) : undefined}
             />
           )
