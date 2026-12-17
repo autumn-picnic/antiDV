@@ -4,7 +4,7 @@ import Link from 'next/link'
 
 /* ─── Resource Definitions ──────────────────────────────── */
 
-export interface ResourceItem {
+interface ResourceItem {
     id: string
     title: string
     desc: string
@@ -15,7 +15,7 @@ export interface ResourceItem {
     keywords: string[]
 }
 
-export const ALL_RESOURCES: ResourceItem[] = [
+const ALL_RESOURCES: ResourceItem[] = [
     {
         id: 'stories',
         title: '受害者故事',
@@ -95,11 +95,20 @@ const IconMind = () => (
         <path d="M12 8v4l2 2" />
     </svg>
 )
-export const resourceIcons: Record<string, React.ReactNode> = {
+const resourceIcons: Record<string, React.ReactNode> = {
     stories: <IconBook />,
     'docs-toolkit': <IconDoc />,
     resources: <IconMapPin />,
     'psych-resources': <IconMind />,
+}
+
+export function ResourceShortcuts() {
+    return <nav className="chat-resource-shortcuts" aria-label="支持资源">
+        {ALL_RESOURCES.map(resource => <Link key={resource.id} href={resource.href} className="chat-resource-chip">
+            <span className="chat-resource-chip-icon">{resourceIcons[resource.id]}</span>
+            <span>{resource.title}</span>
+        </Link>)}
+    </nav>
 }
 
 export default function ResourcePanel({ accumulatedAIText = '' }: { accumulatedAIText?: string }) {

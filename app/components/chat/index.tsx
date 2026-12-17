@@ -17,8 +17,7 @@ import { quickEscape } from '@/app/components/quick-exit'
 import useSpeechInput from '@/hooks/use-speech-input'
 import Image from 'next/image'
 import { brandAssets } from '@/config/brand-assets'
-import Link from 'next/link'
-import { ALL_RESOURCES, resourceIcons } from '@/app/components/resource-panel'
+import { ResourceShortcuts } from '@/app/components/resource-panel'
 
 // Temporarily hide the safety-pack entry; set to true to restore it.
 const SHOW_SAFETY_PACK_ENTRY = false
@@ -193,12 +192,7 @@ const Chat: FC<IChatProps> = ({
             style={{ left: inputLeft ?? 0, right: inputRight ?? 0 }}
           >
             <div className="chat-composer-inner">
-              <div className="chat-resource-shortcuts" aria-label="支持资源">
-                {ALL_RESOURCES.map(resource => <Link key={resource.id} href={resource.href} className="chat-resource-chip">
-                  <span className="chat-resource-chip-icon">{resourceIcons[resource.id]}</span>
-                  <span>{resource.title}</span>
-                </Link>)}
-              </div>
+              <ResourceShortcuts />
               <div className="chat-composer">
                 <button
                   type="button"
