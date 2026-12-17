@@ -102,6 +102,15 @@ const resourceIcons: Record<string, React.ReactNode> = {
     'psych-resources': <IconMind />,
 }
 
+export function ResourceShortcuts() {
+    return <nav className="chat-resource-shortcuts" aria-label="支持资源">
+        {ALL_RESOURCES.map(resource => <Link key={resource.id} href={resource.href} className="chat-resource-chip">
+            <span className="chat-resource-chip-icon">{resourceIcons[resource.id]}</span>
+            <span>{resource.title}</span>
+        </Link>)}
+    </nav>
+}
+
 export default function ResourcePanel({ accumulatedAIText = '' }: { accumulatedAIText?: string }) {
     const resources = useMemo(() => matchResources(accumulatedAIText), [accumulatedAIText])
     const text = accumulatedAIText.toLowerCase()
