@@ -136,6 +136,12 @@
   font-weight: 400;
   line-height: 1.4;
   color: #985e50;
+  background: #fff;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  text-align: left;
+  text-wrap: balance;
+}
 .figma-chat-shell .chat-starters svg { flex: none; color: var(--color-text-muted); }
 .figma-chat-shell .chat-resource-shortcuts {
   display: flex;
@@ -166,12 +172,6 @@
 .figma-chat-shell .chat-composer { padding: 6px !important; border-radius: 29px; gap: 8px; }
 .figma-chat-shell .chat-microphone { flex: none; background: var(--color-warm-sand); }
 .chat-send-wrapper { display: flex; flex: none; }
-  background: #fff;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  text-align: left;
-  text-wrap: balance;
-}
 .figma-chat-shell .chat-composer-slot { padding: 12px 24px max(4px, env(safe-area-inset-bottom)); }
 .figma-chat-shell .chat-composer-dock { position: static; padding: 0; }
 .figma-chat-shell .chat-composer-footer { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 2px; }
