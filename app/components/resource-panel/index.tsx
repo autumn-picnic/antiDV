@@ -18,8 +18,8 @@ interface ResourceItem {
 const ALL_RESOURCES: ResourceItem[] = [
     {
         id: 'stories',
-        title: '受害者故事',
-        desc: '阅读走出困境的真实故事，她们也曾和你一样。',
+        title: '幸存者故事',
+        desc: '故事内容正在整理中，敬请期待。',
         href: '/stories',
         tags: ['故事', '力量'],
         keywords: ['故事', '经历', '不是一个人', '她们', '走出', '有人', '类似', '案例', '真实'],

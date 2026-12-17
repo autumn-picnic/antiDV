@@ -2,9 +2,6 @@ import type { MetadataRoute } from 'next'
 
 const BASE = 'https://anti-dv.vercel.app'
 
-// Story slugs from app/stories/data.ts
-const STORY_SLUGS = ['xiaomei', 'ah-fang', 'lili', 'wang-jie', 'xiao-yu']
-
 // Template slugs from app/docs-toolkit/templates.ts
 const TEMPLATE_SLUGS = ['protection-order', 'admonishment-letter', 'police-report-aid']
 
@@ -44,13 +41,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
         },
     ]
 
-    const storyPages: MetadataRoute.Sitemap = STORY_SLUGS.map(slug => ({
-        url: `${BASE}/stories/${slug}`,
-        lastModified: now,
-        changeFrequency: 'yearly' as const,
-        priority: 0.6,
-    }))
-
     const templatePages: MetadataRoute.Sitemap = TEMPLATE_SLUGS.map(slug => ({
         url: `${BASE}/docs-toolkit/${slug}`,
         lastModified: now,
@@ -58,5 +48,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
         priority: 0.6,
     }))
 
-    return [...staticPages, ...storyPages, ...templatePages]
+    return [...staticPages, ...templatePages]
 }
