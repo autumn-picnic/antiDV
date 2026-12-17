@@ -15,7 +15,8 @@ import Toast from '@/app/components/base/toast'
 import useModalDialog from '@/hooks/use-modal-dialog'
 import { quickEscape } from '@/app/components/quick-exit'
 import useSpeechInput from '@/hooks/use-speech-input'
-import AppIcon from '@/app/components/base/app-icon'
+import Image from 'next/image'
+import { brandAssets } from '@/config/brand-assets'
 
 // Temporarily hide the safety-pack entry; set to true to restore it.
 const SHOW_SAFETY_PACK_ENTRY = false
@@ -291,7 +292,7 @@ const Chat: FC<IChatProps> = ({
     <div className={cn('chat-surface', isWelcome && 'chat-surface-welcome')}>
       {isWelcome && (
         <section className="chat-welcome" aria-labelledby="chat-welcome-title">
-          <AppIcon size="hero" rounded className="chat-welcome-avatar" />
+          <Image src={brandAssets.homeWelcome} alt="小安" width={270} height={296} unoptimized className="chat-welcome-avatar" />
           <h2 id="chat-welcome-title">你好，我是反家暴助手小安。</h2>
           <p>想知道家暴后怎么维权，想让自己更安全，或者只是想有人陪陪你，都可以跟我说说。</p>
         </section>

@@ -13,7 +13,7 @@ function deferred() {
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
 // Exercise the real hook across renders, with controllable network and paint delays.
-async function harness({ delayedCreate = false, delayedPaint = false } = {}) {
+async function harness({ delayedCreate = false, delayedPaint = false, temporaryPolicy = { mode: 'ephemeral' } } = {}) {
   const slots = []; const effects = []; const requests = []; const renderers = []; const reports = []
   let cursor = 0; let first = true; let completed = 0
   const react = {
@@ -36,7 +36,7 @@ async function harness({ delayedCreate = false, delayedPaint = false } = {}) {
     ChatApiError: class extends Error {},
     fetchConversations: async () => [],
     fetchCurrentConversation: async () => null,
-    createConversation: async (signal, temporary) => temporary ? { conversation_id: 'temp' } : delayedCreate ? creation.promise : { conversation_id: 'c1' },
+    createConversation: async (signal, temporary) => temporary ? { conversation_id: 'temp', policy: temporaryPolicy } : delayedCreate ? creation.promise : { conversation_id: 'c1' },
     async sendChatMessage(id, message, callbacks, signal) {
       if (delayedCreate) { await creation.promise; if (signal.aborted) throw new Error("aborted") }
       const request = { ...deferred(), id, message, callbacks, signal }
@@ -216,6 +216,7 @@ function composerHarness() {
       titleModule._compile(ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '../utils/conversation-title.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, titleModule.id)
       return titleModule.exports
     }
+    if (name === '@/config/brand-assets') { return { brandAssets: { homeWelcome: '/brand/landing/welcome.svg' } } }
     if (name === 'react/jsx-runtime') { return originalRequire(name) }
     if (name === 'react-i18next') { return { useTranslation: () => ({ t: key => key }) } }
     if (name.endsWith('/toast')) { return { notify() {} } }
@@ -357,4 +358,14 @@ test('temporary chat starts separately from an existing chat and stays out of th
   assert.deepEqual(h.render().conversationList.map(item => item.id), ['c1'])
   assert.equal(await h.render().selectConversation('-1'), true)
   assert.equal(h.render().conversationId, '-1')
+})
+
+test('keep the current chat if temporary mode is not confirmed', async () => {
+  for (const temporaryPolicy of [null, { mode: 'rolling' }]) {
+    const h = await harness({ temporaryPolicy })
+    assert.equal(await h.render().prepareConversation(), 'c1')
+    assert.equal(await h.render().prepareConversation(true), null)
+    assert.equal(h.render().conversationId, 'c1')
+    assert.match(h.render().failure.message, /无法开启临时对话/)
+  }
 })
