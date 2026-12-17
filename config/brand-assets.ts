@@ -3,8 +3,8 @@ export const brandAssets = {
   avatar: '/brand/xiaoan-portrait.png',
   avatarSize: 'cover',
   hero: '/brand/xiaoan-portrait.png',
-  homeIntro: '/brand/landing/star.webp',
-  homeWelcome: '/brand/home-welcome-original.png',
+  homeIntro: '/brand/landing/star.svg',
+  homeWelcome: '/brand/landing/welcome.svg',
   contact: '/brand/landing/stamp.webp',
   conversation: '/brand/support-conversation.png',
   values: {
