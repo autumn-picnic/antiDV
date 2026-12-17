@@ -96,11 +96,11 @@
 
 .home-hero-grid {
   width: 100%;
-  max-width: 1120px;
+  max-width: 1106px;
   margin: auto;
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 48px;
+  grid-template-columns: 588fr 476fr;
+  gap: 42px;
   align-items: center;
 }
 
@@ -143,11 +143,6 @@
   image-rendering: auto;
   height: auto;
   object-fit: contain;
-}
-
-.home-scroll span {
-  font-size: 28px;
-  line-height: 1;
 }
 
 .home-title-name {
@@ -220,31 +215,39 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: clamp(540px, 48vw, 760px);
-  padding: 60px var(--section-gutter) 24px;
+  min-height: clamp(540px, 52vw, 708px);
+  padding: 48px 4vw 24px;
+}
+
+.home-screen-1 {
+  min-height: clamp(500px, 47.5vw, 648px);
 }
 
 .home-screen-1 .home-illustration {
   grid-area: 1 / 2;
-  max-width: 500px;
+  max-width: 476px;
 }
 
 .home-screen-1 .home-hero-title {
-  font-size: clamp(29px, 3.4vw, 48px);
+  font-size: clamp(29px, 3.3vw, 45px);
   line-height: 1.25;
   margin-bottom: 32px;
   color: var(--color-text);
 }
 
 .home-intro > .home-hero-description {
+  max-width: none;
+  color: var(--color-text);
   font-size: 16px;
+  letter-spacing: 0.06em;
+  line-height: 1.55;
 }
 
 .home-chat-link {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 3px 3px 3px 18px;
+  padding: 4px 4px 4px 20px;
   margin-top: 42px;
   border-radius: 99px;
   background: var(--color-warm-sand);
@@ -253,12 +256,12 @@
 .home-chat-action, .home-welcome-cta {
   display: inline-grid;
   place-items: center;
-  min-height: 56px;
-  min-width: 156px;
+  min-height: 54px;
+  min-width: 152px;
   padding: 10px 28px;
   font-size: 18px;
   border-radius: 99px;
-  background: var(--action-orange);
+  background: var(--color-coral);
   color: white;
   font-weight: 600;
 }
@@ -281,8 +284,10 @@
 }
 
 .home-screen-2 .home-hero-grid {
-  max-width: 1020px;
-  grid-template-columns: 4fr 5fr;
+  max-width: 750px;
+  grid-template-columns: 36% 52%;
+  justify-content: space-between;
+  gap: 0;
   align-items: end;
 }
 
@@ -292,7 +297,7 @@
 }
 
 .home-portrait img {
-  margin: 0 auto 24px;
+  margin: 0 auto 40px;
 }
 
 .home-screen-2 .home-hero-title, .home-intro > .home-welcome-description {
@@ -320,9 +325,11 @@
   content: '';
   position: absolute;
   top: 0;
-  left: -30px;
+  left: -24px;
   width: 60px;
   height: 76px;
+  transform: scale(0.8);
+  transform-origin: top left;
   background: inherit;
   clip-path: path('M60 0H14C0 0 -5 17 6 27Q30 47 30 76H60Z');
 }
@@ -355,48 +362,49 @@
   display: flex;
   align-items: center;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 52px;
-  font-size: 14px;
-  color: var(--color-text-muted);
-}
-
-.home-screen-2 > .home-scroll {
-  gap: 20px;
+  gap: 12px;
+  margin-top: 48px;
+  font-size: 15px;
   color: var(--color-text);
-  font-size: clamp(16px, 1.73vw, 20px);
-  line-height: 1.5;
-  letter-spacing: 0.025em;
-}
-
-.home-screen-2 .home-welcome-cta {
-  background: var(--color-coral);
-  font-size: clamp(18px, 2.1vw, 24px);
-  letter-spacing: 0.06em;
-  min-width: 8.8em;
-  min-height: 3.125em;
 }
 
 @media (width > 767px) {
-  /* The reference bubbles are 540px wide at 1x. Scale type with the column. */
+  .home-screen-1 {
+    padding-top: 64px;
+  }
+
+  .home-screen-1 .home-chat-link {
+    margin-top: clamp(42px, 4.3vw, 59px);
+  }
+
+  .home-screen-1 .home-hero-grid {
+    padding-left: min(4.66vw, 64px);
+    max-width: 1170px;
+  }
+
+  .home-screen-2 {
+    padding-top: 24px;
+  }
+
+  .home-screen-2 .home-hero-grid {
+    padding-right: 12px;
+    max-width: 762px;
+  }
+
   .home-screen-2 .home-intro {
     container-type: inline-size;
   }
 
   .home-screen-2 .home-hero-title {
-    padding: 6.7cqi 10%;
+    padding: 6.3cqi 10%;
     font-size: 11.48cqi;
     margin-bottom: 15.56cqi;
   }
 
   .home-screen-2 .home-intro > .home-welcome-description {
     padding: 6.67cqi 12.96%;
-    font-size: 4.63cqi;
+    font-size: 4.55cqi;
     letter-spacing: 0.06em;
-  }
-
-  .home-screen-2 > .home-scroll {
-    margin-top: clamp(60px, 16vw, 190px);
   }
 }
 
@@ -738,6 +746,7 @@
   .home-screen-2 .home-hero-grid {
     grid-template-columns: 1fr;
     max-width: 440px;
+    gap: 24px;
   }
 
   .home-portrait img {
@@ -760,6 +769,7 @@
   }
 
   .home-screen-2 .home-intro > ::before {
+    left: -30px;
     transform: scale(0.55);
     transform-origin: center top;
   }

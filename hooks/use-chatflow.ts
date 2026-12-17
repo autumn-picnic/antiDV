@@ -427,6 +427,10 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
       const created = await createConversation(controller.current!.signal, temporary)
       if (!mounted.current) { return null }
       if (temporary) {
+        if (created.policy && created.policy.mode !== 'ephemeral') {
+          setFailure({ message: '暂时无法开启临时对话，请稍后再试。' })
+          return null
+        }
         setOperation(null)
         setChatList([])
         setOlderHistory(null)

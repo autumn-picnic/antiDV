@@ -10,12 +10,12 @@ import Answer from './answer'
 import Question from './question'
 import type { FeedbackFunc } from './type'
 import type { DebugChatItem } from '@/types/chatflow'
-import AppIcon from '@/app/components/base/app-icon'
 import Tooltip from '@/app/components/base/tooltip'
 import Toast from '@/app/components/base/toast'
 import useModalDialog from '@/hooks/use-modal-dialog'
 import { quickEscape } from '@/app/components/quick-exit'
 import useSpeechInput from '@/hooks/use-speech-input'
+import AppIcon from '@/app/components/base/app-icon'
 
 // Temporarily hide the safety-pack entry; set to true to restore it.
 const SHOW_SAFETY_PACK_ENTRY = false

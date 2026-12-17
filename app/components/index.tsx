@@ -166,7 +166,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
         accountControls={<AccountControls onOpenReading={() => setDrawer('reading')} onImportGuestHistory={() => void retryHistoryImport(false)} onMenuOpen={() => setDrawer(null)} onRegister={guestPrompt.open} onOpenPrivacy={() => { setMemoryOpen(false); void openPrivacy() }} />}
 
       />
-      {temporaryNoticeId === currConversationId && <div className="chat-temporary-banner" role="status">临时对话不会计入长期记忆中</div>}
+      {temporaryNoticeId === currConversationId && <div className="chat-temporary-banner" role="status">这是临时对话，你可以慢慢说。小安不会把这次聊天的内容加入长期记忆。</div>}
       {isLoaded && isSignedIn && <AnalysisConsentCompletion key={user?.id} />}
       {historyImport && <div role='status' className='flex flex-wrap items-center gap-2 px-4 py-2 text-sm'>
         <span>{historyImport.status === 'loading' ? '正在恢复聊天记录…' : historyImport.status === 'error' ? '游客聊天暂未导入' : historyImport.count ? `已导入 ${historyImport.count} 段游客聊天` : '此浏览器没有可导入的游客聊天'}</span>
