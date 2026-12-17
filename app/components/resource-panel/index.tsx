@@ -4,7 +4,7 @@ import Link from 'next/link'
 
 /* ─── Resource Definitions ──────────────────────────────── */
 
-interface ResourceItem {
+export interface ResourceItem {
     id: string
     title: string
     desc: string
@@ -15,7 +15,7 @@ interface ResourceItem {
     keywords: string[]
 }
 
-const ALL_RESOURCES: ResourceItem[] = [
+export const ALL_RESOURCES: ResourceItem[] = [
     {
         id: 'stories',
         title: '受害者故事',
@@ -95,7 +95,7 @@ const IconMind = () => (
         <path d="M12 8v4l2 2" />
     </svg>
 )
-const resourceIcons: Record<string, React.ReactNode> = {
+export const resourceIcons: Record<string, React.ReactNode> = {
     stories: <IconBook />,
     'docs-toolkit': <IconDoc />,
     resources: <IconMapPin />,

@@ -17,6 +17,8 @@ import { quickEscape } from '@/app/components/quick-exit'
 import useSpeechInput from '@/hooks/use-speech-input'
 import Image from 'next/image'
 import { brandAssets } from '@/config/brand-assets'
+import Link from 'next/link'
+import { ALL_RESOURCES, resourceIcons } from '@/app/components/resource-panel'
 
 // Temporarily hide the safety-pack entry; set to true to restore it.
 const SHOW_SAFETY_PACK_ENTRY = false
@@ -191,7 +193,43 @@ const Chat: FC<IChatProps> = ({
             style={{ left: inputLeft ?? 0, right: inputRight ?? 0 }}
           >
             <div className="chat-composer-inner">
-              <div className='chat-composer relative p-2 max-h-[200px] overflow-y-auto'>
+              <div className="chat-resource-shortcuts" aria-label="支持资源">
+                {ALL_RESOURCES.map(resource => <Link key={resource.id} href={resource.href} className="chat-resource-chip">
+                  <span className="chat-resource-chip-icon">{resourceIcons[resource.id]}</span>
+                  <span>{resource.title}</span>
+                </Link>)}
+              </div>
+              <div className="chat-composer">
+                <button
+                  type="button"
+                  className="chat-microphone"
+                  aria-label={microphoneLabel}
+                  title={microphoneLabel}
+                  disabled={disabled || isResponding || speech.phase === 'transcribing'}
+                  aria-busy={speech.phase === 'starting' || speech.phase === 'permission' || speech.phase === 'transcribing'}
+                  onPointerDown={event => {
+                    if (event.button !== 0 || !event.isPrimary) { return }
+                    event.preventDefault()
+                    event.currentTarget.setPointerCapture(event.pointerId)
+                    beginRecording()
+                  }}
+                  onPointerUp={() => { void speech.finish() }}
+                  onPointerCancel={() => { speech.cancel() }}
+                  onKeyDown={event => {
+                    if ((event.key === ' ' || event.key === 'Enter')) {
+                      event.preventDefault(); if (!event.repeat) { beginRecording() }
+                    }
+                  }}
+                  onKeyUp={event => {
+                    if ((event.key === ' ' || event.key === 'Enter')) { event.preventDefault(); void speech.finish() }
+                  }}
+                  onBlur={() => { if (speech.phase === 'starting' || speech.phase === 'recording') { speech.cancel() } }}
+
+                >
+                  {speech.phase === 'recording'
+                    ? <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="4" y="4" width="12" height="12" rx="2" /></svg>
+                    : <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8" /></svg>}
+                </button>
                 <Textarea
                   id="chat-input"
                   aria-describedby="chat-input-help"
@@ -208,37 +246,7 @@ const Chat: FC<IChatProps> = ({
                   onKeyDown={handleKeyDown}
                   autoSize={{ minRows: 1, maxRows: 5 }}
                 />
-                <div className="absolute bottom-1 right-3 flex items-center h-11">
-                  <button
-                    type="button"
-                    className="chat-microphone"
-                    aria-label={microphoneLabel}
-                    title={microphoneLabel}
-                    disabled={disabled || isResponding || speech.phase === 'transcribing'}
-                    aria-busy={speech.phase === 'starting' || speech.phase === 'permission' || speech.phase === 'transcribing'}
-                    onPointerDown={event => {
-                      if (event.button !== 0 || !event.isPrimary) { return }
-                      event.preventDefault()
-                      event.currentTarget.setPointerCapture(event.pointerId)
-                      beginRecording()
-                    }}
-                    onPointerUp={() => { void speech.finish() }}
-                    onPointerCancel={() => { speech.cancel() }}
-                    onKeyDown={event => {
-                      if ((event.key === ' ' || event.key === 'Enter')) {
-                        event.preventDefault(); if (!event.repeat) { beginRecording() }
-                      }
-                    }}
-                    onKeyUp={event => {
-                      if ((event.key === ' ' || event.key === 'Enter')) { event.preventDefault(); void speech.finish() }
-                    }}
-                    onBlur={() => { if (speech.phase === 'starting' || speech.phase === 'recording') { speech.cancel() } }}
-
-                  >
-                    {speech.phase === 'recording'
-                      ? <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="4" y="4" width="12" height="12" rx="2" /></svg>
-                      : <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8" /></svg>}
-                  </button>
+                <div className="chat-send-wrapper">
                   <Tooltip
                     selector='send-tip'
                     htmlContent={
@@ -256,7 +264,7 @@ const Chat: FC<IChatProps> = ({
                       onClick={isResponding ? handleStop : handleSend}
                     ><span aria-hidden="true">{isResponding
                         ? <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><rect x="2" y="2" width="14" height="14" rx="1" /></svg>
-                        : <svg width="28" height="22" viewBox="0 0 28 22" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M14 20V2M6 10l8-8 8 8" /></svg>}</span></button>
+                        : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20V4M5 11l7-7 7 7" /></svg>}</span></button>
                   </Tooltip>
                 </div>
               </div>
@@ -299,7 +307,10 @@ const Chat: FC<IChatProps> = ({
       )}
               {isWelcome && <div className="chat-starters" aria-label="可以从这些话题开始">
                 {starterQuestions.map(question => <button type="button" key={question} disabled={disabled || isResponding || speech.active}
-                  onClick={() => suggestionClick(question)}>{question}</button>)}
+                  onClick={() => suggestionClick(question)}>
+                  {question}
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+                </button>)}
               </div>}
       {/* Chat List */}
       <div id="chat-content" role="region" aria-label="对话内容" tabIndex={-1} className="space-y-9 chat-messages">
