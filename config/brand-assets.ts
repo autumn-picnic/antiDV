@@ -1,8 +1,9 @@
 /** Local artwork shared by the homepage and all XiaoAn avatars. */
 export const brandAssets = {
-  avatar: '/brand/xiaoan-portrait.png',
+  avatar: '/brand/xiaoan-avatar.svg',
   avatarSize: 'cover',
-  hero: '/brand/xiaoan-portrait.png',
+  /** 1200×630 link-preview card (Open Graph / Twitter). */
+  shareImage: '/og-image.png',
   homeIntro: '/brand/landing/star.svg',
   homeWelcome: '/brand/landing/welcome.svg',
   contact: '/brand/landing/stamp.webp',

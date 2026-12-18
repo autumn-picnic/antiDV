@@ -24,6 +24,7 @@ export const metadata: Metadata = {
     description:
       '安全 · 保密 · 随时在线。专注于反家庭暴力的AI支持助手，提供情感支持与资源导航。',
     url: 'https://xiaoan.app/',
+    images: [brandAssets.shareImage],
   },
 }
 

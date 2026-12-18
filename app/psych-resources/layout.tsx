@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { brandAssets } from '@/config/brand-assets'
 
 export const metadata: Metadata = {
     title: '家暴防治教育资源',
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
         description:
             '创伤疗愈、安全规划、法律知识——家暴防治教育资源一站式汇总。',
         url: 'https://xiaoan.app/psych-resources',
+        images: [brandAssets.shareImage],
     },
 }
 
