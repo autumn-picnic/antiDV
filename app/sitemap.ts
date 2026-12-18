@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 
-const BASE = 'https://anti-dv.vercel.app'
+const BASE = 'https://xiaoan.app'
 
 // Template slugs from app/docs-toolkit/templates.ts
 const TEMPLATE_SLUGS = ['protection-order', 'admonishment-letter', 'police-report-aid']

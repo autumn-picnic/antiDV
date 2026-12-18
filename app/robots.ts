@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 
 export default function robots(): MetadataRoute.Robots {
-  const base = 'https://anti-dv.vercel.app'
+  const base = 'https://xiaoan.app'
 
   return {
     rules: [

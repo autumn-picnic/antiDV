@@ -6,7 +6,7 @@ class DifyChatUser(HttpUser):
 
     @task
     def send_chat_message(self):
-        # 这里替换为你 Vercel 网站的真实请求 Payload
+        # 这里替换为线上站点（https://xiaoan.app）的真实请求 Payload
         payload = {
             "query":  [ "我处理困难情绪时会把自己隔离开来、变得冷漠，这是一种保护机制吗，会不会影响我的人际关系？", 
         "如果我选择原谅他，是不是就等于认可他当年对我做的那一切都可以接受？", 
@@ -26,7 +26,7 @@ class DifyChatUser(HttpUser):
             if response.status_code == 200:
                 response.success()
             elif response.status_code == 504:
-                response.failure("Vercel Gateway Timeout (504)")
+                response.failure("Gateway Timeout (504)")
             elif response.status_code == 429:
                 response.failure("Too Many Requests (429) - 触发限流")
             else:

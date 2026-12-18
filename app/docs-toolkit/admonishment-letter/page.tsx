@@ -6,7 +6,7 @@ const image = '/docs-toolkit/admonishment-letter.png'
 export const metadata = {
     title: '家庭暴力告诫书模板',
     description: '查看或下载家庭暴力告诫书样本原图。',
-    alternates: { canonical: 'https://anti-dv.vercel.app/docs-toolkit/admonishment-letter' },
+    alternates: { canonical: 'https://xiaoan.app/docs-toolkit/admonishment-letter' },
 }
 
 export default function AdmonishmentLetterPage() {

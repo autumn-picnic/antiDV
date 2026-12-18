@@ -75,7 +75,6 @@
 | `public/vs/` | 高优先级资源候选；唯一发现的 `/vs` loader 配置属于已退出入口链的 Monaco 编辑器 |
 | `public/brand/` | 保留，首页和聊天头像正在使用 |
 | `app/components/base/icons/` | 仅移除旧模块专用图标；IconBase、utils、x-close 等仍被使用 |
-| `service/vercel.json` | 未发现仓库内引用；文件不在根目录。先确认外部部署有无显式指定该配置再删 |
 | `load-test/` | 保留为历史材料或重写；k6/Playwright 仍监测旧 chat-messages 路径 |
 | `locustfile.py` | 使用假定 `/api/chat` 路径，与当前协议不符；有继续压测计划则改造，否则归档 |
 | `prompts/`、`memory/`、`seo_audit_memory/` | 历史知识资料，适合归档整合；不因代码无 import 自动删除 |

@@ -10,9 +10,9 @@ import { exitHistoryScript } from '@/lib/quick-exit'
 import QuickExit from '@/app/components/quick-exit'
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://anti-dv.vercel.app'),
+  metadataBase: new URL('https://xiaoan.app'),
   alternates: {
-    canonical: 'https://anti-dv.vercel.app',
+    canonical: 'https://xiaoan.app',
   },
   title: {
     default: '小安 — 反家暴AI支持助手',
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     siteName: '小安反家暴助手',
     locale: 'zh_CN',
     type: 'website',
-    url: 'https://anti-dv.vercel.app',
+    url: 'https://xiaoan.app',
     title: '小安 — 反家暴AI支持助手',
     description:
       '小安是专注于反家庭暴力的AI支持助手，提供安全、保密的情感支持，以及庇护所、法律援助、心理咨询等资源。',
@@ -40,7 +40,7 @@ const websiteJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
   'name': '小安反家暴助手',
-  'url': 'https://anti-dv.vercel.app',
+  'url': 'https://xiaoan.app',
   'description':
     '专注于反家庭暴力的AI支持助手，提供情感支持、法律知识和紧急资源',
   'inLanguage': 'zh-Hans',
@@ -50,7 +50,7 @@ const organizationJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
   'name': '小安反家暴助手',
-  'url': 'https://anti-dv.vercel.app',
+  'url': 'https://xiaoan.app',
   'description': '专注于反家庭暴力的AI支持助手',
   'contactPoint': {
     '@type': 'ContactPoint',
