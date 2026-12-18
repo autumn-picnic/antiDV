@@ -11,7 +11,7 @@ The administrator dashboard downloads the currently selected category as `.xlsx`
 - Online-message downloads still page through `/api/contact`.
 - Progress and cancellation are provided. Failed pages and lost authorization stop the download without producing a partial file. Text exceeding Excel cell limits produces a clear error instead of silent truncation.
 
-### Chat export endpoint
+## Chat export endpoint
 
 The response is NDJSON: `conversations`, then `failures` (only for `all`), one `turn` line per answer, then `end`. A read failure after the response starts ends with an `error` line, and a stream without `end` is treated as interrupted; neither produces a file.
 
