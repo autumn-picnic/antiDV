@@ -7,10 +7,20 @@ The administrator dashboard downloads the currently selected category as `.xlsx`
   The failure worksheet includes all pages of failed inputs, failure reasons as evaluations, error status, safe backend error codes, stage, time and optional conversation/response IDs.
   Failure records are also displayed below completed conversations in the chat feedback category. Error status is the client error classification (for example, 503 for an SSE error received over HTTP 200), not necessarily the transport's HTTP status.
 - Timestamps retain UTC/offset information. Phone numbers and user text remain strings, including text starting with `=`.
-- Downloads reuse authenticated and audited administrator APIs; the designated verified primary email and admin role are still required.
+- Chat downloads (all records, selected users, selected conversations) use one request: `POST /api/feedback/export` with `{ scope: 'all' }`, `{ scope: 'users', userIds }` (`null` = guests) or `{ scope: 'conversations', conversationIds }`. The designated verified primary email and admin role are checked once per download, and the same-origin check applies.
+- Online-message downloads still page through `/api/contact`.
 - Progress and cancellation are provided. Failed pages and lost authorization stop the download without producing a partial file. Text exceeding Excel cell limits produces a clear error instead of silent truncation.
 
-Pagination reads current records rather than a transaction-wide snapshot. Avoid changing/deleting records during export; missing turns detected during export require a retry.
+## Chat export endpoint
+
+The response is NDJSON: `conversations`, then `failures` (only for `all`), one `turn` line per answer, then `end`. A read failure after the response starts ends with an `error` line, and a stream without `end` is treated as interrupted; neither produces a file.
+
+- The conversation listing and its audit commit in one transaction before any transcript is sent: one `list_conversations` row plus one `read_conversation` row per exported conversation in `xiaoan_admin_access` (and one `xiaoan_failure_admin_access` row for `all`). No migration or new grant is needed.
+- Turns are then read in a `REPEATABLE READ READ ONLY` snapshot, 100 conversations and 200 turns per query, walking the `account_turns` primary key (no OFFSET). Visibility and consent rules are applied again, so consent withdrawn after the listing still hides turns.
+- `account_turns.content` is a `json` column; each row is cast to `jsonb` once instead of reparsing the full turn for every field. The paged detail API uses the same columns.
+- Before this change, a chat download made one request per conversation page, each with live Clerk session/user lookups and its own audit transaction. On a synthetic dataset of 900 visible conversations and 6,852 turns, it took 921 requests; database time alone went from 7.7 s to 1.5 s, before counting Clerk round trips. Output was identical for all three scopes.
+
+If a turn is deleted between the listing and the snapshot, the existing turn-count check asks for a retry.
 
 Validation: five export tests and 25 access tests passed; targeted TypeScript and ESLint passed. The export tests cover all-page pagination, string preservation, XLSX round-trip, blank scores, cancellation, failed authorization, invalid pagination and empty datasets.
 

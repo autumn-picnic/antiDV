@@ -55,6 +55,7 @@ const feedback = load('app/api/feedback/route.ts')
 const reviews = load('app/api/reviews/route.ts')
 const contact = load('app/api/contact/route.ts')
 const failures = load('app/api/feedback/failures/route.ts')
+const feedbackExport = load('app/api/feedback/export/route.ts')
 const clear = load('app/api/session/clear/route.ts')
 const originalOrigin = process.env.FRONTEND_ORIGIN
 afterEach(() => { reset(); if (originalOrigin === undefined) delete process.env.FRONTEND_ORIGIN; else process.env.FRONTEND_ORIGIN = originalOrigin })
@@ -252,10 +253,12 @@ test('analysis detail returns requested Debug groups for authorized conversation
   assert.deepEqual(await response.json(), { items: queryRows, nextOffset: null })
   const query = queryCalls.find(q => q.sql.includes('AS question'))
   assert.ok(query)
-  assert.match(query.sql, /t\.content->>'user' AS question/)
+  assert.match(query.sql, /CROSS JOIN LATERAL \(SELECT t\.content::jsonb AS doc OFFSET 0\) j/)
+  assert.match(query.sql, /j\.doc->>'user' AS question/)
   assert.doesNotMatch(query.sql, /user_original|assistant_original|->'reasoning'|->'ip'|->'city'/)
-  assert.match(query.sql, /COALESCE\(t\.content->>'feedback_answer', t\.content->>'assistant'\) AS answer/)
-  assert.match(query.sql, /t\.content->'debug'\)::jsonb AS debug/)
+  assert.doesNotMatch(query.sql, /t\.content->/)
+  assert.match(query.sql, /COALESCE\(j\.doc->>'feedback_answer', j\.doc->>'assistant'\) AS answer/)
+  assert.match(query.sql, /jsonb_typeof\(j\.doc->'debug'\)='object' THEN j\.doc->'debug'/)
   const selected = query.sql.match(/WHERE field.key IN \(([^)]+)\)/)[1]
   assert.deepEqual([...selected.matchAll(/'([^']+)'/g)].map(match => match[1]), [
     'timings', 'safety', 'route', 'ground', 'models', 'output_guard',
@@ -614,4 +617,127 @@ test('successful conversation deletion removes only failure rows scoped to its o
   assert.equal((await proxyChatflow(request())).status, 204)
   assert.deepEqual(queryCalls[0].values, ['synthetic-chat', 'user_alice', null])
   assert.match(queryCalls[0].sql, /conversation_id = \$1 AND \(clerk_user_id = \$2/)
+})
+
+function exportRequest(body, origin = 'https://site.example') {
+  return req('/api/feedback/export', { method: 'POST', headers: { Origin: origin }, body: typeof body === 'string' ? body : JSON.stringify(body) })
+}
+async function readNdjson(response) {
+  return (await response.text()).split('\n').filter(Boolean).map(line => JSON.parse(line))
+}
+function routeQueries(handler) {
+  const original = db.query
+  db.query = async (sql, values) => { queryCalls.push({ sql, values }); return { rows: handler(sql, values) ?? [] } }
+  return () => { db.query = original }
+}
+
+test('export rejects non-admins, cross-origin requests and malformed scopes before touching the database', async () => {
+  assert.equal((await feedbackExport.POST(exportRequest({ scope: 'all' }))).status, 403)
+  user.publicMetadata.role = 'admin'
+  assert.equal((await feedbackExport.POST(exportRequest({ scope: 'all' }, 'https://evil.example'))).status, 403)
+  for (const body of ['{', [], {}, { scope: 'all', extra: 1 }, { scope: 'users', userIds: [] }, { scope: 'users', userIds: [''] },
+    { scope: 'conversations', conversationIds: [null] }, { scope: 'conversations', conversationIds: ['a b'] },
+    { scope: 'conversations', conversationIds: Array.from({ length: 5001 }, (_, i) => `c${i}`) }]) {
+    assert.equal((await feedbackExport.POST(exportRequest(body))).status, 400, JSON.stringify(body).slice(0, 60))
+  }
+  assert.equal(queryCalls.length, 0)
+})
+
+test('export audits every listed conversation before streaming turns from a read-only snapshot', async () => {
+  user.publicMetadata.role = 'admin'
+  const conversations = [{ id: 'c1', userId: null, createdAt: 1, turnCount: 201, reviewCount: 0 }, { id: 'c2', userId: 'user_b', createdAt: 2, turnCount: 1, reviewCount: 1 }]
+  const turn = (conversationId, number) => ({ conversationId, number, responseId: `${conversationId}-${number}`, debug: { output_guard: { passed: true } } })
+  const batches = [Array.from({ length: 200 }, (_, i) => turn('c1', i + 1)), [turn('c1', 201), turn('c2', 1)]]
+  const restore = routeQueries((sql) => {
+    if (sql.includes('GROUP BY c.id')) { return conversations }
+    if (sql.includes('FROM xiaoan_chat_failures f')) { return [{ id: 'f1' }] }
+    if (sql.includes('ORDER BY t.conversation_id')) { return batches.shift() }
+  })
+  try {
+    const response = await feedbackExport.POST(exportRequest({ scope: 'all' }))
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('Content-Type'), /application\/x-ndjson/)
+    const events = await readNdjson(response)
+    assert.deepEqual(events[0], { type: 'conversations', items: conversations })
+    assert.deepEqual(events[1], { type: 'failures', items: [{ id: 'f1' }] })
+    assert.equal(events.filter(event => event.type === 'turn').length, 202)
+    assert.deepEqual(events[2].debug, { output_guard: { status: 'allow' } })
+    assert.deepEqual(events.at(-1), { type: 'end' })
+  }
+  finally { restore() }
+  const sqls = queryCalls.map(q => q.sql)
+  const audit = queryCalls.find(q => q.sql.includes('INSERT INTO xiaoan_admin_access'))
+  assert.match(audit.sql, /'list_conversations'/)
+  assert.match(audit.sql, /'read_conversation', id FROM unnest\(\$2::text\[\]\)/)
+  assert.deepEqual(audit.values, ['user_alice', ['c1', 'c2']])
+  assert(sqls.some(sql => sql.includes('INSERT INTO xiaoan_failure_admin_access')))
+  const firstCommit = sqls.indexOf('COMMIT')
+  const snapshot = sqls.indexOf('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
+  assert(sqls.indexOf(audit.sql) < firstCommit && firstCommit < snapshot)
+  const turnQueries = queryCalls.filter(q => q.sql.includes('ORDER BY t.conversation_id'))
+  assert.equal(turnQueries.length, 2)
+  assert.deepEqual(turnQueries[0].values, [['c1', 'c2'], '', -1])
+  assert.deepEqual(turnQueries[1].values, [['c1', 'c2'], 'c1', 200])
+  for (const { sql } of turnQueries) {
+    assert.match(sql, /\(t\.conversation_id, t\.number\) > \(\$2::text, \$3::int\)/)
+    assert.match(sql, /t\.conversation_id = ANY\(\$1::text\[\]\) AND c\.id = ANY\(\$1::text\[\]\)/)
+    assert.match(sql, /ORDER BY t\.conversation_id, t\.number LIMIT 200/)
+    assert.match(sql, /cc.conversation_id=c.id AND cc.granted=true AND ac.granted=true/)
+    assert.match(sql, /t.number<=h.max_turn_number/)
+    assert.match(sql, /r.completed_at>=1795536000/)
+    assert.doesNotMatch(sql, /OFFSET \$|user_original|->'reasoning'/)
+  }
+  assert.equal(sqls.at(-1), 'COMMIT')
+})
+
+test('export walks large selections in conversation chunks', async () => {
+  user.publicMetadata.role = 'admin'
+  const ids = Array.from({ length: 250 }, (_, i) => `c${i}`)
+  const restore = routeQueries((sql) => { if (sql.includes('GROUP BY c.id')) { return ids.map(id => ({ id, turnCount: 0 })) } })
+  try { await readNdjson(await feedbackExport.POST(exportRequest({ scope: 'conversations', conversationIds: ids }))) }
+  finally { restore() }
+  const chunks = queryCalls.filter(q => q.sql.includes('ORDER BY t.conversation_id')).map(q => q.values)
+  assert.deepEqual(chunks, [[ids.slice(0, 100), '', -1], [ids.slice(100, 200), '', -1], [ids.slice(200), '', -1]])
+})
+
+test('scoped exports filter users or conversations and skip failure records', async () => {
+  user.publicMetadata.role = 'admin'
+  for (const [body, filter, values] of [
+    [{ scope: 'users', userIds: ['user_b', null, 'user_b'] }, 'AND (u.clerk_user_id = ANY($1::text[]) OR ($2::boolean AND u.clerk_user_id IS NULL))', [['user_b'], true]],
+    [{ scope: 'users', userIds: ['user_b'] }, 'u.clerk_user_id = ANY($1::text[])', [['user_b'], false]],
+    [{ scope: 'conversations', conversationIds: ['c1', 'c2'] }, 'AND c.id = ANY($1::text[])', [['c1', 'c2']]],
+  ]) {
+    queryCalls = []
+    const events = await readNdjson(await feedbackExport.POST(exportRequest(body)))
+    assert.deepEqual(events, [{ type: 'conversations', items: [] }, { type: 'end' }])
+    const list = queryCalls[1]
+    assert(list.sql.includes(filter))
+    assert.match(list.sql, /u\.status='active'/)
+    assert.deepEqual(list.values, values)
+    assert(!queryCalls.some(q => q.sql.includes('xiaoan_chat_failures') || q.sql.includes('REPEATABLE READ')))
+    assert.equal(queryCalls.at(-1).sql, 'COMMIT')
+  }
+})
+
+test('export listing failures return an error status and mid-stream failures end with an error event', async () => {
+  user.publicMetadata.role = 'admin'
+  let restore = routeQueries((sql) => { if (sql.includes('GROUP BY c.id')) { throw new Error('db down') } })
+  try { assert.equal((await feedbackExport.POST(exportRequest({ scope: 'all' }))).status, 503) }
+  finally { restore() }
+  assert.equal(queryCalls.at(-1).sql, 'ROLLBACK')
+  assert(!queryCalls.some(q => q.sql.includes('INSERT INTO xiaoan_admin_access')))
+  queryCalls = []
+  restore = routeQueries((sql) => {
+    if (sql.includes('GROUP BY c.id')) { return [{ id: 'c1', turnCount: 1 }] }
+    if (sql.includes('ORDER BY t.conversation_id')) { throw new Error('statement timeout with secret text') }
+  })
+  try {
+    const response = await feedbackExport.POST(exportRequest({ scope: 'conversations', conversationIds: ['c1'] }))
+    assert.equal(response.status, 200)
+    const events = await readNdjson(response)
+    assert.deepEqual(events.at(-1), { type: 'error', message: '导出数据读取失败，请重试' })
+    assert(!events.some(event => event.type === 'end'))
+  }
+  finally { restore() }
+  assert.equal(queryCalls.at(-1).sql, 'ROLLBACK')
 })

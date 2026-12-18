@@ -15,7 +15,7 @@ type PageLoader = <T>(url: string, signal: AbortSignal) => Promise<ExportPage<T>
 export async function loadExportPage<T>(url: string, signal: AbortSignal): Promise<ExportPage<T>> {
   const response = await fetch(url, { credentials: 'include', cache: 'no-store', signal })
   if (!response.ok) {
-    throw new Error(response.status === 401 ? '登录已失效，请重新登录后下载' : response.status === 403 ? '无管理员权限' : '导出数据读取失败，请重试')
+    throw new Error(accessMessage(response.status))
   }
   const data = await response.json()
   if (!Array.isArray(data.items) || !(data.nextOffset === null || Number.isSafeInteger(data.nextOffset))) {
@@ -35,6 +35,100 @@ async function collect<T>(path: string, signal: AbortSignal, load: PageLoader): 
     if (page.nextOffset <= offset) { throw new Error('导出分页异常，请刷新后重试') }
     offset = page.nextOffset
   }
+}
+
+export type ExportScope
+  = { scope: 'all' }
+    | { scope: 'users', userIds: (string | null)[] }
+    | { scope: 'conversations', conversationIds: string[] }
+export type ExportEvent
+  = { type: 'conversations', items: ExportConversation[] }
+    | { type: 'failures', items: ExportFailure[] }
+    | ({ type: 'turn', conversationId: string } & ExportTurn)
+    | { type: 'end' }
+    | { type: 'error', message?: string }
+type ExportStreamer = (scope: ExportScope, signal: AbortSignal) => AsyncIterable<ExportEvent>
+
+function accessMessage(status: number) {
+  return status === 401 ? '登录已失效，请重新登录后下载' : status === 403 ? '无管理员权限' : '导出数据读取失败，请重试'
+}
+
+function exportEvent(line: string): ExportEvent {
+  let event: unknown
+  try { event = JSON.parse(line) }
+  catch { throw new Error('导出数据格式无效') }
+  const data = event as Partial<Record<string, unknown>> | null
+  const valid = data !== null && typeof data === 'object' && (
+    ((data.type === 'conversations' || data.type === 'failures') && Array.isArray(data.items))
+    || (data.type === 'turn' && typeof data.conversationId === 'string' && typeof data.responseId === 'string')
+    || data.type === 'end' || data.type === 'error')
+  if (!valid) { throw new Error('导出数据格式无效') }
+  return event as ExportEvent
+}
+
+/** Reads the single NDJSON export response; long Debug lines are joined once, not per chunk. */
+export async function* streamFeedbackExport(scope: ExportScope, signal: AbortSignal): AsyncGenerator<ExportEvent> {
+  const response = await fetch('/api/feedback/export', {
+    method: 'POST', credentials: 'include', cache: 'no-store', signal,
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(scope),
+  })
+  if (!response.ok || !response.body) { throw new Error(accessMessage(response.status)) }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let pending: string[] = []
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) { break }
+      let start = 0
+      for (let index = value.indexOf('\n'); index >= 0; index = value.indexOf('\n', start)) {
+        pending.push(value.slice(start, index))
+        const line = pending.join('')
+        pending = []
+        start = index + 1
+        if (line) { yield exportEvent(line) }
+      }
+      pending.push(value.slice(start))
+    }
+    const rest = pending.join('')
+    if (rest.trim()) { yield exportEvent(rest) }
+  }
+  finally { await reader.cancel().catch(() => {}) }
+}
+
+interface StreamedExport { conversations: ExportConversation[], failures: ExportFailure[] | null, turns: Map<string, ExportTurn[]> }
+
+async function readExport(scope: ExportScope, signal: AbortSignal, progress: (message: string) => void, stream: ExportStreamer): Promise<StreamedExport> {
+  signal.throwIfAborted()
+  progress('正在读取会话列表…')
+  let conversations: ExportConversation[] | null = null
+  let failures: ExportFailure[] | null = null
+  const turns = new Map<string, ExportTurn[]>()
+  let ended = false
+  for await (const event of stream(scope, signal)) {
+    signal.throwIfAborted()
+    if (event.type === 'error') { throw new Error(event.message || '导出数据读取失败，请重试') }
+    if (event.type === 'conversations') { conversations = event.items }
+    else if (event.type === 'failures') { failures = event.items }
+    else if (event.type === 'turn') {
+      const { type: _type, conversationId, ...turn } = event
+      let list = turns.get(conversationId)
+      if (!list) {
+        list = []
+        turns.set(conversationId, list)
+        progress(`正在读取会话 ${turns.size} / ${conversations?.length ?? 0}…`)
+      }
+      list.push(turn)
+    }
+    else { ended = true }
+  }
+  if (!ended || !conversations) { throw new Error('导出连接中断，请重试') }
+  return { conversations, failures, turns }
+}
+
+function exportedTurns(conversation: ExportConversation, turns: Map<string, ExportTurn[]>) {
+  const unique = [...new Map((turns.get(conversation.id) ?? []).map(turn => [turn.responseId, turn])).values()]
+  if (unique.length < conversation.turnCount) { throw new Error('会话记录在导出期间发生变化，请刷新后重新下载') }
+  return unique
 }
 
 const excelCellTextLimit = 32767
@@ -108,17 +202,11 @@ function appendTurnDebug(details: ExportTable, conversationId: string, turn: Exp
   return debugSummary(turn.debug)
 }
 
-export async function collectSelectedFeedbackExport(
-  conversations: ExportConversation[], signal: AbortSignal,
-  progress: (message: string) => void, load: PageLoader = loadExportPage,
-): Promise<ExportTable[]> {
+function selectedTables(conversations: ExportConversation[], turns: Map<string, ExportTurn[]>): ExportTable[] {
   const tables: ExportTable[] = []
   const details = debugDetailTable()
   for (const [index, conversation] of conversations.entries()) {
-    progress(`正在读取会话 ${index + 1} / ${conversations.length}…`)
-    const turns = await collect<ExportTurn>(`/api/feedback?conversationId=${encodeURIComponent(conversation.id)}`, signal, load)
-    const unique = [...new Map(turns.map(turn => [turn.responseId, turn])).values()]
-    if (unique.length < conversation.turnCount) { throw new Error('会话记录在导出期间发生变化，请刷新后重新下载') }
+    const unique = exportedTurns(conversation, turns)
     const metadata = {
       会话ID: conversation.id, 用户ID: conversation.userId ?? '游客',
       创建时间: conversation.createdAt == null ? null : new Date(conversation.createdAt * 1000).toISOString(),
@@ -139,23 +227,36 @@ export async function collectSelectedFeedbackExport(
   return [...tables, details]
 }
 
+export async function collectSelectedFeedbackExport(
+  conversations: ExportConversation[], signal: AbortSignal,
+  progress: (message: string) => void, stream: ExportStreamer = streamFeedbackExport,
+): Promise<ExportTable[]> {
+  const data = await readExport({ scope: 'conversations', conversationIds: conversations.map(item => item.id) }, signal, progress, stream)
+  // Prefer current server counts; a conversation no longer listed keeps the dashboard's count,
+  // so a selection that lost its turns still fails instead of exporting silently empty.
+  const current = new Map(data.conversations.map(item => [item.id, item]))
+  return selectedTables(conversations.map(item => current.get(item.id) ?? item), data.turns)
+}
+
 export async function collectSelectedUserFeedbackExport(
   userIds: (string | null)[], signal: AbortSignal,
-  progress: (message: string) => void, load: PageLoader = loadExportPage,
+  progress: (message: string) => void, stream: ExportStreamer = streamFeedbackExport,
 ): Promise<ExportTable[]> {
+  const data = await readExport({ scope: 'users', userIds }, signal, progress, stream)
   const conversations = new Map<string, ExportConversation>()
-  for (const [index, userId] of userIds.entries()) {
-    progress(`正在读取第 ${index + 1} / ${userIds.length} 个所选用户的会话…`)
-    const items = await collect<ExportConversation>(`/api/feedback?userId=${encodeURIComponent(userId ?? '')}`, signal, load)
-    for (const item of items) { conversations.set(item.id, item) }
+  for (const userId of userIds) {
+    for (const item of data.conversations) {
+      if ((item.userId ?? null) === userId) { conversations.set(item.id, item) }
+    }
   }
   if (!conversations.size) { throw new Error('所选用户当前没有可导出的会话，请刷新后重试') }
-  return collectSelectedFeedbackExport([...conversations.values()], signal, progress, load)
+  return selectedTables([...conversations.values()], data.turns)
 }
 
 export async function collectFeedbackExport(
   section: 'chat' | 'contact', signal: AbortSignal,
   progress: (message: string) => void, load: PageLoader = loadExportPage,
+  stream: ExportStreamer = streamFeedbackExport,
 ): Promise<ExportTable[]> {
   if (section === 'contact') {
     progress('正在读取全部在线留言…')
@@ -166,9 +267,9 @@ export async function collectFeedbackExport(
       name: item.name, phone: item.phone, wechat: item.wechat, email: item.email,
     })) }]
   }
-  progress('正在读取全部会话列表…')
-  const list = await collect<ExportConversation>('/api/feedback', signal, load)
-  const conversations = [...new Map(list.map(item => [item.id, item])).values()]
+  const data = await readExport({ scope: 'all' }, signal, progress, stream)
+  if (!data.failures) { throw new Error('失败记录读取失败，请重试') }
+  const conversations = [...new Map(data.conversations.map(item => [item.id, item])).values()]
   const details = debugDetailTable()
   const table: ExportTable = {
     name: '聊天评价',
@@ -176,21 +277,15 @@ export async function collectFeedbackExport(
     widths: [38, 36, 10, 38, 60, 90, 10, 60, 28, ...debugSummaryWidths],
     rows: [],
   }
-  for (const [index, conversation] of conversations.entries()) {
-    progress(`正在读取会话 ${index + 1} / ${conversations.length}…`)
-    const turns = await collect<ExportTurn>(`/api/feedback?conversationId=${encodeURIComponent(conversation.id)}`, signal, load)
-    const unique = [...new Map(turns.map(item => [item.responseId, item])).values()]
-    if (unique.length < conversation.turnCount) { throw new Error('会话记录在导出期间发生变化，请刷新后重新下载') }
-    table.rows.push(...unique.map(turn => ({
+  for (const conversation of conversations) {
+    table.rows.push(...exportedTurns(conversation, data.turns).map(turn => ({
       会话ID: conversation.id, 用户ID: conversation.userId || '游客',
       轮次: turn.number, 回答ID: turn.responseId, 问题: turn.question, 回答: turn.answer,
       评分: turn.score, 反馈建议: turn.comment, 评价时间: turn.reviewedAt || null,
       ...appendTurnDebug(details, conversation.id, turn),
     })))
   }
-  progress('正在读取全部失败记录…')
-  const failures = await collect<ExportFailure>('/api/feedback/failures', signal, load)
-  const uniqueFailures = [...new Map(failures.map(item => [item.id, item])).values()]
+  const uniqueFailures = [...new Map(data.failures.map(item => [item.id, item])).values()]
   return [
     { name: '会话汇总', headers: ['会话ID', '用户ID', '创建时间', '对话轮数', '评价条数'], widths: [38, 36, 28, 14, 14], rows: conversations.map(item => ({
       会话ID: item.id, 用户ID: item.userId || '游客',
