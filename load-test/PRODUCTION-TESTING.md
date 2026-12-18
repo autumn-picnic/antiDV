@@ -77,7 +77,7 @@ bash load-test/run-on-production.sh
 ## 📊 命令参考
 
 | 场景 | 命令 |
-|------|------|
+| --- | --- |
 | **UI 测试** | `TEST_BASE_URL=https://xiaoan.app npx ts-node load-test/playwright-ui-test.ts` |
 | **API 测试** | `BASE_URL=https://xiaoan.app/api k6 run load-test/k6-api-test.js` |
 | **查看报告** | `npm run test:load:report` |
@@ -144,7 +144,7 @@ npm run test:load:report
 
 ### 预期输出
 
-```
+```text
 🚀 开始压力测试: 10 个并发用户
 📍 测试网址: https://xiaoan.app/chat
 💬 测试消息: "你好，我需要帮助"
@@ -210,7 +210,7 @@ cat .env.local | grep NEXT_PUBLIC_API_URL
 
 应该类似:
 
-```
+```text
 NEXT_PUBLIC_API_URL=https://api.dify.ai/v1
 ```
 
@@ -224,7 +224,7 @@ cat .env.local
 
 应该包含:
 
-```
+```text
 NEXT_PUBLIC_APP_ID=...
 NEXT_PUBLIC_APP_KEY=...
 NEXT_PUBLIC_API_URL=...
@@ -252,15 +252,15 @@ await textarea.waitFor({ timeout: 10000 })  // 从 5000 增加到 10000ms
 
 本地 vs 线上的差异：
 
-| 指标 | 本地 | 线上| 原因 |
-|------|------|--------|------|
+| 指标 | 本地 | 线上 | 原因 |
+| --- | --- | --- | --- |
 | 页面加载 | 500-1000ms | 1000-2000ms | CDN 延迟 |
 | 消息响应 | 2000-3000ms | 3000-5000ms | API 网络延迟 |
 | 成功率 | 99-100% | 95-99% | 网络不稳定 |
 
 ### 每析性能
 
-```
+```text
 🟢 优秀
   ✓ 线上页面加载 < 2s
   ✓ 消息响应 < 5s
@@ -305,7 +305,7 @@ await textarea.waitFor({ timeout: 10000 })  // 从 5000 增加到 10000ms
 ## 🆘 出现问题?
 
 | 问题 | 检查事项 |
-|------|----------|
+| --- | --- |
 | **连接被拒绝** | URL 是否正确？应用是否部署成功？ |
 | **超时** | 线上应用是否响应正常？网络是否稳定？ |
 | **环境变量未生效** | 确保命令中 `TEST_BASE_URL=` 正确 |
