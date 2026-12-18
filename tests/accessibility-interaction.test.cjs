@@ -25,7 +25,7 @@ test('global Escape respects overlays, composition, consumed keys and repeat; pl
   globalThis.localStorage = globalThis.sessionStorage = { clear: () => { cleared++ }, setItem: key => { marker = key } }
   try {
     const QuickExit = load('app/components/quick-exit/index.tsx', {
-      '@/lib/quick-exit': Object.fromEntries(['markQuickExit', 'leaveForWeather'].map(key => [key, load('lib/quick-exit.ts', {}, key)])),
+      '@/lib/quick-exit': Object.fromEntries(['markQuickExit', 'leaveForNeutralSite', 'neutralSiteTitle'].map(key => [key, load('lib/quick-exit.ts', {}, key)])),
       react: { useEffect: fn => fn() }, 'next/navigation': { usePathname: () => '/chat' },
     })
     QuickExit()
@@ -34,13 +34,14 @@ test('global Escape respects overlays, composition, consumed keys and repeat; pl
     layer = {}; handler(event())
     assert.equal(destination, undefined)
     layer = null; handler(event())
-    assert.equal(destination, 'https://www.weather.com.cn/')
+    assert.equal(destination, 'https://www.baidu.com/')
     assert.equal(request.url, '/api/session/clear')
     assert.equal(request.options.method, 'POST')
     assert.equal(request.options.keepalive, true)
     assert.equal(request.options.headers['X-Quick-Exit'], '1')
     assert.equal(meta.content, 'no-referrer')
     assert.equal(document.body.style.display, 'none')
+    assert.equal(document.title, '百度一下，你就知道')
     assert.equal(style.visibility, 'hidden')
     assert.equal(cleared, 2)
     assert.equal(marker, 'xiaoan.quickExitAt')
