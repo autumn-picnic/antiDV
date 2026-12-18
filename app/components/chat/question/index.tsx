@@ -3,7 +3,6 @@ import type { FC } from 'react'
 import React from 'react'
 import type { IChatItem } from '../type'
 import type { DebugChatItem } from '@/types/chatflow'
-import s from '../style.module.css'
 
 import StreamdownMarkdown from '@/app/components/base/streamdown-markdown'
 import ImageGallery from '@/app/components/base/image-gallery'
@@ -21,7 +20,7 @@ const Question: FC<IQuestionProps> = ({ id, number = 1, content, useCurrentUserA
     <article data-question className='flex items-start justify-end' key={id} aria-labelledby={`question-title-${id}`}>
       <h2 id={`question-title-${id}`} className='sr-only'>你，第 {number} 条消息</h2>
       <div className="min-w-0 max-w-[85%]">
-        <div className={`${s.question} relative text-sm text-gray-900 group`}>
+        <div className="relative text-sm text-gray-900 group">
           {onDelete && (
             <button
               onClick={onDelete}

@@ -178,14 +178,14 @@ const Answer: FC<IAnswerProps> = ({
         />
       )}
       <div className="chat-answer-author">
-        <div className={`${s.answerIcon} w-8 h-8 shrink-0`} style={{ backgroundImage: `url(${brandAssets.avatar})`, backgroundSize: brandAssets.avatarSize, backgroundPosition: 'center' }} aria-hidden="true">
+        <div className={`${s['answer-icon']} w-8 h-8 shrink-0`} style={{ backgroundImage: `url(${brandAssets.avatar})`, backgroundSize: brandAssets.avatarSize, backgroundPosition: 'center' }} aria-hidden="true">
           {isResponding && !content && <WaitingRing activity={item.waiting?.activity ?? 0} />}
         </div>
         <span>小安</span><span className="chat-answer-number">{item.fallback ? '固定支持信息' : <>第 {number} 条回答</>}</span>
       </div>
       <div>
-        <div className={`${s.answerWrap} min-w-0`}>
-          <div className={`${s.answer} relative text-sm text-gray-900`}>
+        <div className="min-w-0">
+          <div className="relative text-sm text-gray-900">
             <div className="chat-answer-bubble overflow-x-auto">
               {/* Raw reasoning can restate sensitive details; offer it only after the reply is done. */}
               {item.reasoning && !isResponding && (
