@@ -1,0 +1,437 @@
+/* 隐私说明页：沿用 figma-home 的配色、圆角卡片与珊瑚色编号 */
+.privacy-page {
+  font-family: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+}
+
+.privacy-page section[id] {
+  scroll-margin-top: 24px;
+}
+
+.privacy-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 64px);
+  max-width: 920px;
+  margin: 0 auto;
+  padding: clamp(32px, 5vw, 64px) 24px clamp(40px, 5vw, 64px);
+}
+
+.privacy-hero-art {
+  width: 100%;
+  height: auto;
+}
+
+.privacy-hero h1 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+  font-size: clamp(30px, 4vw, 50px);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.privacy-hero h1 span {
+  color: var(--color-coral);
+  font-size: clamp(18px, 2vw, 24px);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+
+.privacy-hero p {
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+.privacy-page a[href^='mailto:'],
+.privacy-page a[href^='tel:'] {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.privacy-hero .privacy-updated {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--color-warm-sand);
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.privacy-body {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(20px, 3vw, 40px);
+  padding: clamp(40px, 5vw, 72px) var(--section-gutter) clamp(56px, 7vw, 108px);
+  background: var(--color-warm-sand);
+}
+
+.privacy-toc {
+  position: sticky;
+  top: 24px;
+  padding: 24px 20px;
+  border-radius: 20px;
+  background: white;
+  box-shadow: 3px 5px 9px #5039341c;
+}
+
+.privacy-toc h2 {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--action-orange);
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.privacy-toc a {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.privacy-toc li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.privacy-toc a span {
+  flex-shrink: 0;
+  color: var(--color-coral);
+  font-weight: 600;
+}
+
+.privacy-toc a:hover {
+  color: var(--color-coral);
+}
+
+.privacy-sections {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 2vw, 24px);
+  min-width: 0;
+}
+
+.privacy-section {
+  padding: clamp(24px, 3.5vw, 40px) clamp(20px, 5%, 52px) clamp(28px, 4vw, 48px);
+  border-radius: 24px;
+  background: white;
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+.figma-home .privacy-section > h2 {
+  text-align: left;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-coral);
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.figma-home .privacy-section > h2 span {
+  flex-shrink: 0;
+  color: var(--color-coral);
+  font-size: clamp(32px, 4vw, 44px);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.privacy-section h3 {
+  margin: 24px 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.privacy-section > h2 + h3 {
+  margin-top: 0;
+}
+
+.privacy-section p + p {
+  margin-top: 12px;
+}
+
+.privacy-section ul {
+  margin-top: 12px;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.privacy-section ul > li {
+  padding-left: 6px;
+}
+
+.privacy-section ul > li + li {
+  margin-top: 10px;
+}
+
+.privacy-section li::marker {
+  color: var(--color-coral);
+}
+
+.privacy-section strong {
+  font-weight: 600;
+}
+
+.privacy-section em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--color-link);
+}
+
+.privacy-path {
+  font-weight: 600;
+}
+
+.privacy-terms li strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.privacy-example {
+  margin: 20px 0 8px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--color-bg);
+}
+
+.privacy-example figcaption {
+  margin-bottom: 8px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.privacy-example-row {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+}
+
+.privacy-example-row + .privacy-example-row {
+  margin-top: 6px;
+}
+
+.privacy-example .privacy-example-row > span:first-child {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.privacy-example mark {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--color-peach);
+  color: var(--color-link);
+}
+
+.privacy-section .privacy-callout,
+.privacy-section .privacy-emergency {
+  margin-top: 20px;
+  padding: 14px 18px;
+  border-left: 4px solid var(--color-coral);
+  border-radius: 0 12px 12px 0;
+  background: var(--color-warm-sand);
+}
+
+.privacy-section .privacy-emergency {
+  font-weight: 600;
+}
+
+.privacy-section .privacy-note {
+  margin-top: 16px;
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.privacy-table-wrap {
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+}
+
+.privacy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.7;
+  text-align: left;
+}
+
+.privacy-table th,
+.privacy-table td {
+  padding: 12px 16px;
+  vertical-align: top;
+}
+
+.privacy-table thead th {
+  background: var(--color-peach);
+  font-weight: 600;
+}
+
+.privacy-table tbody tr + tr {
+  border-top: 1px solid var(--color-border);
+}
+
+.privacy-table tbody th {
+  width: 8.5em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.privacy-table tbody tr:nth-child(even) {
+  background: var(--color-bg);
+}
+
+.privacy-home-link {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-top: 16px;
+  padding: 0 28px;
+  border-radius: 999px;
+  background: var(--color-text);
+  color: white;
+}
+
+.privacy-home-link:hover {
+  opacity: 0.9;
+}
+
+.privacy-page a:focus-visible {
+  outline: 2px solid var(--color-coral);
+  outline-offset: 2px;
+}
+
+@media (width <= 900px) {
+  .privacy-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .privacy-toc {
+    position: static;
+  }
+
+  .privacy-toc ol {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+
+  .privacy-toc li:nth-child(2) {
+    border-top: none;
+  }
+}
+
+@media (width <= 767px) {
+  .privacy-hero {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
+
+  .privacy-hero-art {
+    width: 112px;
+  }
+
+  .privacy-hero > div {
+    text-align: left;
+  }
+
+  .privacy-hero h1 {
+    text-align: center;
+  }
+
+  .privacy-body {
+    padding-inline: 16px;
+  }
+
+  .privacy-toc ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .privacy-toc li:nth-child(2) {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .privacy-section {
+    font-size: 15px;
+  }
+
+  .privacy-example-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .privacy-table-wrap {
+    border: none;
+    border-radius: 0;
+  }
+
+  .privacy-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .privacy-table,
+  .privacy-table tbody,
+  .privacy-table tr,
+  .privacy-table th,
+  .privacy-table td {
+    display: block;
+    width: auto;
+  }
+
+  .privacy-table tbody tr {
+    padding: 12px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+  }
+
+  .privacy-table tbody tr + tr {
+    margin-top: 10px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .privacy-table tbody th,
+  .privacy-table td {
+    padding: 0;
+    white-space: normal;
+  }
+
+  .privacy-table tbody th {
+    margin-bottom: 6px;
+    font-size: 16px;
+  }
+
+  .privacy-table td + td {
+    margin-top: 6px;
+  }
+
+  .privacy-table td::before {
+    content: attr(data-label) '：';
+    color: var(--color-text-muted);
+    font-weight: 600;
+  }
+}

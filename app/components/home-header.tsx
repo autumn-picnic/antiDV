@@ -14,7 +14,7 @@ export default function HomeHeader({ privacy = false }: { privacy?: boolean }) {
         <a href="/#questions">关于家暴</a>
         <a href="/#welcome">小安是谁</a>
         <a href="/#message">有话要说</a>
-        <Link href="/privacy" aria-current={privacy ? 'page' : undefined}>隐私规则</Link>
+        <Link href="/privacy" aria-current={privacy ? 'page' : undefined}>隐私说明</Link>
       </nav>
       <LoginBoundary><HomeAccountControls /></LoginBoundary>
     </header>
