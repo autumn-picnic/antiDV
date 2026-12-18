@@ -11,6 +11,21 @@ export function beginLogin(remember: boolean, now = Date.now()) {
   catch { return false }
 }
 
+/**
+ * The "stay signed in" choice made earlier in this tab's sign-in flow.
+ * Clerk's multi-step sign-in (/sign-in → /sign-in/factor-one, SSO callback) remounts
+ * the page, so component state alone loses the tick; restore it from the pending choice.
+ * Uses the same 30-minute window as restoreLogin so a stale choice is never revived.
+ */
+export function readLoginChoice(now = Date.now()) {
+  try {
+    const raw = sessionStorage.getItem(pending)
+    const choice = raw && JSON.parse(raw)
+    return choice?.remember === true && Number.isFinite(choice.now) && now - choice.now < 1800000
+  }
+  catch { return false }
+}
+
 export function restoreLogin(created: number, completed: boolean) {
   const stamp = String(created)
   try {

@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { beginLogin, restoreLogin } = require('../lib/auth/login-retention.ts')
+const { beginLogin, readLoginChoice, restoreLogin } = require('../lib/auth/login-retention.ts')
 function storage() {
   const m = new Map()
   return { getItem: k => m.get(k) ?? null, setItem: (k,v) => m.set(k,v), removeItem: k => m.delete(k), clear: () => m.clear() }
@@ -50,4 +50,30 @@ test('unchecking replaces the previous preference', () => {
   assert.equal(restoreLogin(now, true), 'open')
   sessionStorage.clear()
   assert.equal(restoreLogin(now, true), 'locked')
+})
+
+test('the stay-signed-in tick survives a remount between sign-in steps', () => {
+  // Step 1 (/sign-in): the user ticks the box.
+  beginLogin(true, now)
+  // Step 2 (/sign-in/factor-one) remounts the page: restore before re-saving.
+  const restored = readLoginChoice(now + 60000)
+  assert.equal(restored, true)
+  beginLogin(restored, now + 60000)
+  // Login completes; the timestamp must go to localStorage so it survives a browser restart.
+  assert.equal(restoreLogin(now + 90000, true), 'open')
+  assert.equal(localStorage.getItem('xiaoan.loginCreatedAt'), String(now + 90000))
+  sessionStorage.clear()
+  assert.equal(restoreLogin(now + 90000, false), 'open')
+})
+
+test('a stale, unticked or unreadable choice is not restored', () => {
+  assert.equal(readLoginChoice(now), false)
+  beginLogin(false, now)
+  assert.equal(readLoginChoice(now), false)
+  beginLogin(true, now)
+  assert.equal(readLoginChoice(now + 1800000), false)
+  sessionStorage.setItem('xiaoan.loginChoice', '{')
+  assert.equal(readLoginChoice(now), false)
+  global.sessionStorage = { getItem() { throw Error() } }
+  assert.equal(readLoginChoice(now), false)
 })
