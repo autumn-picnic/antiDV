@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { brandAssets } from '@/config/brand-assets'
 
 export const revalidate = 86400
 
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
         description:
             '全国反家暴热线、法律援助、庇护所及专业服务机构一站式汇总。',
         url: 'https://xiaoan.app/resources',
+        images: [brandAssets.shareImage],
     },
 }
 

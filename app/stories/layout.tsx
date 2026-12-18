@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { brandAssets } from '@/config/brand-assets'
 
 export const metadata: Metadata = {
     alternates: {
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
         description:
             '幸存者故事内容正在整理中，敬请期待。',
         url: 'https://xiaoan.app/stories',
+        images: [brandAssets.shareImage],
     },
 }
 

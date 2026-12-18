@@ -1,6 +1,7 @@
 import { ClerkProvider } from '@clerk/nextjs'
 import { clerkLocalization } from '@/lib/auth/clerk-localization'
 import type { Metadata } from 'next'
+import { brandAssets } from '@/config/brand-assets'
 import { getLocaleOnServer } from '@/i18n/server'
 
 import './styles/globals.css'
@@ -20,6 +21,17 @@ export const metadata: Metadata = {
   },
   description:
     '小安是专注于反家庭暴力的AI支持助手，提供安全、保密的情感支持，以及庇护所、法律援助、心理咨询等资源，24小时在线陪伴你。',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/xiaoan-mark.svg', type: 'image/svg+xml' },
+      { url: '/icon-192.png', type: 'image/png', sizes: '192x192' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180' }],
+  },
+  appleWebApp: {
+    title: '小安',
+  },
   openGraph: {
     siteName: '小安反家暴助手',
     locale: 'zh_CN',
@@ -28,9 +40,11 @@ export const metadata: Metadata = {
     title: '小安 — 反家暴AI支持助手',
     description:
       '小安是专注于反家庭暴力的AI支持助手，提供安全、保密的情感支持，以及庇护所、法律援助、心理咨询等资源。',
+    images: [{ url: brandAssets.shareImage, width: 1200, height: 630, alt: '小安 — 反家暴AI支持助手' }],
   },
   twitter: {
-    card: 'summary',
+    card: 'summary_large_image',
+    images: [brandAssets.shareImage],
     title: '小安 — 反家暴AI支持助手',
     description: '安全 · 保密 · 随时在线。专注于反家庭暴力的AI支持助手。',
   },

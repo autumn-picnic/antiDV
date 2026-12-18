@@ -15,7 +15,7 @@ const css = new Proxy({}, { get: (_, name) => name })
 mod.require = name => {
   if (name.endsWith('style.module.css')) return { __esModule: true, default: css }
   if (name === '@/service') return { fetchTurnDebug: async () => null }
-  if (name === '@/config/brand-assets') return { brandAssets: { avatar: '/avatar.png', avatarSize: 'cover' } }
+  if (name === '@/config/brand-assets') return { brandAssets: { avatar: '/brand/xiaoan-avatar.svg', avatarSize: 'cover' } }
   if (name === 'react-i18next') return { useTranslation: () => ({ t: key => key }) }
   if (name === '@/utils/string') return { randomString: () => 'test' }
   if (name === '@/app/components/base/tooltip') return { __esModule: true, default: ({ children }) => React.createElement('span', null, children) }
