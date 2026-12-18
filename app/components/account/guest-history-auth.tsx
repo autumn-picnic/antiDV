@@ -2,14 +2,16 @@
 import { SignIn, SignUp, useSession } from '@clerk/nextjs'
 import { useEffect, useState } from 'react'
 import { guestHistoryReturn, readHistoryState, writeHistoryState } from '@/lib/auth/guest-history'
-import { beginLogin } from '@/lib/auth/login-retention'
+import { beginLogin, readLoginChoice } from '@/lib/auth/login-retention'
 
 export default function GuestHistoryAuth({ signUp = false }: { signUp?: boolean }) {
   const { isLoaded, isSignedIn } = useSession()
-  const [remember, setRemember] = useState(false)
+  // null until the earlier choice is restored, so a remount never overwrites it with false.
+  const [remember, setRemember] = useState<boolean | null>(null)
   const [available, setAvailable] = useState(true)
+  useEffect(() => { setRemember(readLoginChoice()) }, [])
   useEffect(() => {
-    if (isLoaded && !isSignedIn) { setAvailable(beginLogin(remember)) }
+    if (remember !== null && isLoaded && !isSignedIn) { setAvailable(beginLogin(remember)) }
   }, [isLoaded, isSignedIn, remember])
   const [skip, setSkip] = useState(false)
   useEffect(() => { setSkip(readHistoryState('skip') === '1') }, [])
@@ -25,7 +27,7 @@ export default function GuestHistoryAuth({ signUp = false }: { signUp?: boolean 
         这次不导入
       </label>
       <label className='flex min-h-11 items-center gap-2'>
-        <input type='checkbox' checked={remember} aria-describedby='remember-warning'
+        <input type='checkbox' checked={remember === true} aria-describedby='remember-warning'
           onChange={event => setRemember(event.target.checked)} />
         在此设备上保持登录（最长 7 天）
       </label>
