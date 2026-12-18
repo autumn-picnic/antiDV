@@ -1,14 +1,14 @@
 #!/bin/bash
 
 # 📋 压力测试环境配置脚本
-# 快速切换本地和 Vercel 环境进行测试
+# 快速切换本地和 线上环境进行测试
 
 set -e
 
 # ============ 配置 ============
 
-# 设置你的 Vercel URL（**必须修改这里！**）
-VERCEL_URL="https://anti-dv.vercel.app"
+# 线上站点 URL（Azure 部署的正式域名）
+PROD_URL="https://xiaoan.app"
 
 # 本地开发 URL
 LOCAL_URL="http://localhost:3000"
@@ -29,30 +29,30 @@ show_menu() {
   echo -e "${BLUE}════════════════════════════════════════${NC}"
   echo ""
   echo "当前配置:"
-  echo -e "  🌐 Vercel URL: ${YELLOW}$VERCEL_URL${NC}"
+  echo -e "  🌐线上 URL: ${YELLOW}$PROD_URL${NC}"
   echo -e "  💻 本地 URL:   ${YELLOW}$LOCAL_URL${NC}"
   echo ""
   echo "选择测试环境:"
   echo "  1) 本地环境 ($LOCAL_URL)"
-  echo "  2) Vercel 环境 ($VERCEL_URL)"
-  echo "  3) 修改 Vercel URL"
+  echo "  2) 线上环境 ($PROD_URL)"
+  echo "  3) 修改线上 URL"
   echo "  4) 退出"
   echo ""
 }
 
-update_vercel_url() {
+update_prod_url() {
   echo ""
-  read -p "输入你的 Vercel URL (例如: https://my-app.vercel.app): " new_url
+  read -p "输入你的线上 URL (例如: https://xiaoan.app): " new_url
   if [[ ! $new_url =~ ^https?:// ]]; then
     echo -e "${RED}❌ URL 格式不正确，必须以 http:// 或 https:// 开头${NC}"
     return
   fi
   
-  VERCEL_URL=$new_url
-  echo -e "${GREEN}✓ Vercel URL 已更新: $VERCEL_URL${NC}"
+  PROD_URL=$new_url
+  echo -e "${GREEN}✓线上 URL 已更新: $PROD_URL${NC}"
   
   # 保存到文件以便下次使用
-  echo "VERCEL_URL=$VERCEL_URL" > /tmp/test-env-config.sh
+  echo "PROD_URL=$PROD_URL" > /tmp/test-env-config.sh
   echo -e "${GREEN}✓ 配置已保存${NC}"
   
   sleep 2
@@ -111,26 +111,26 @@ test_local() {
   sleep 2
 }
 
-test_vercel() {
+test_production() {
   echo ""
-  echo -e "${BLUE}🚀 开始 Vercel 环境压力测试${NC}"
+  echo -e "${BLUE}🚀 开始 线上环境压力测试${NC}"
   echo ""
-  echo "测试目标: $VERCEL_URL"
+  echo "测试目标: $PROD_URL"
   echo ""
   
   # 检查 URL 是否可访问
-  echo -e "${YELLOW}检查 Vercel 应用是否可访问...${NC}"
-  if ! curl -s "$VERCEL_URL" > /dev/null; then
-    echo -e "${RED}❌ 无法访问 $VERCEL_URL${NC}"
+  echo -e "${YELLOW}检查 线上应用是否可访问...${NC}"
+  if ! curl -s "$PROD_URL" > /dev/null; then
+    echo -e "${RED}❌ 无法访问 $PROD_URL${NC}"
     echo "请检查:"
     echo "  1. URL 是否正确"
-    echo "  2. Vercel 应用是否部署成功"
+    echo "  2. 线上应用是否部署成功"
     echo "  3. 网络连接是否正常"
     sleep 3
     return
   fi
   
-  echo -e "${GREEN}✓ Vercel 应用可访问${NC}"
+  echo -e "${GREEN}✓ 线上应用可访问${NC}"
   echo ""
   
   echo -e "${YELLOW}选择测试:${NC}"
@@ -145,23 +145,23 @@ test_vercel() {
     1)
       echo ""
       echo -e "${BLUE}运行前端 UI 测试...${NC}"
-      echo "命令: TEST_BASE_URL=$VERCEL_URL pnpm ts-node load-test/playwright-ui-test.ts"
+      echo "命令: TEST_BASE_URL=$PROD_URL pnpm ts-node load-test/playwright-ui-test.ts"
       echo ""
-      TEST_BASE_URL=$VERCEL_URL pnpm ts-node load-test/playwright-ui-test.ts
+      TEST_BASE_URL=$PROD_URL pnpm ts-node load-test/playwright-ui-test.ts
       ;;
     2)
       echo ""
       echo -e "${BLUE}运行后端 API 测试...${NC}"
-      echo "命令: BASE_URL=$VERCEL_URL/api k6 run load-test/k6-api-test.js"
+      echo "命令: BASE_URL=$PROD_URL/api k6 run load-test/k6-api-test.js"
       echo ""
-      BASE_URL=$VERCEL_URL/api k6 run load-test/k6-api-test.js
+      BASE_URL=$PROD_URL/api k6 run load-test/k6-api-test.js
       ;;
     3)
       echo ""
       echo -e "${BLUE}运行两个测试...${NC}"
-      TEST_BASE_URL=$VERCEL_URL pnpm ts-node load-test/playwright-ui-test.ts &
+      TEST_BASE_URL=$PROD_URL pnpm ts-node load-test/playwright-ui-test.ts &
       sleep 3
-      BASE_URL=$VERCEL_URL/api k6 run load-test/k6-api-test.js
+      BASE_URL=$PROD_URL/api k6 run load-test/k6-api-test.js
       wait
       ;;
   esac
@@ -185,10 +185,10 @@ while true; do
       test_local
       ;;
     2)
-      test_vercel
+      test_production
       ;;
     3)
-      update_vercel_url
+      update_prod_url
       ;;
     4)
       echo -e "${GREEN}✓ 退出${NC}"

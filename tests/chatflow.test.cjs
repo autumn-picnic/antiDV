@@ -629,14 +629,13 @@ test('gateway discards caller-supplied tracking headers', async () => {
   }
   const response = await proxyChatflow(new NextRequest('https://frontend.example/v1/conversations', {
     method: 'POST', headers: { Origin: 'https://frontend.example', 'x-forwarded-for': '203.0.113.5',
-      'x-vercel-forwarded-for': '203.0.113.6', 'x-xiaoan-feedback-context': 'forged', 'x-xiaoan-feedback-signature': 'forged' },
+      'x-xiaoan-feedback-context': 'forged', 'x-xiaoan-feedback-signature': 'forged' },
   }))
   assert.equal(response.status, 200)
 })
 
 test('Azure metadata uses the platform-appended IP and keeps IP when lookup fails', async () => {
-  const saved = { VERCEL: process.env.VERCEL, CONTAINER_APP_NAME: process.env.CONTAINER_APP_NAME, FEEDBACK_CONTEXT_SECRET: process.env.FEEDBACK_CONTEXT_SECRET }
-  delete process.env.VERCEL
+  const saved = { CONTAINER_APP_NAME: process.env.CONTAINER_APP_NAME, FEEDBACK_CONTEXT_SECRET: process.env.FEEDBACK_CONTEXT_SECRET }
   process.env.CONTAINER_APP_NAME = 'xiaoan-web'
   process.env.FEEDBACK_CONTEXT_SECRET = 'test-secret'
   process.env.BACKEND_API_URL = 'https://backend.example'

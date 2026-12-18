@@ -1,4 +1,4 @@
-# 🌐 Vercel 压力测试 - 30秒快速指南
+# 🌐 线上站点压力测试 - 30秒快速指南
 
 ## ⚡ 最快方式
 
@@ -10,30 +10,30 @@ bash load-test/test-env-switcher.sh
 
 **然后:**
 
-1. 选择 "Vercel 环境"
-2. 输入你的 Vercel URL (例如: `https://my-app.vercel.app`)
+1. 选择 "线上环境"
+2. 输入你的线上 URL (例如: `https://xiaoan.app`)
 3. 选择要运行的测试
 4. 自动保存你的 URL，下次免输入
 
 ### 2️⃣ 直接命令 (3 秒输入)
 
 ```bash
-# 替换成你的 Vercel URL
-TEST_BASE_URL=https://your-app.vercel.app npx ts-node load-test/playwright-ui-test.ts
+# 替换成你的线上 URL
+TEST_BASE_URL=https://xiaoan.app npx ts-node load-test/playwright-ui-test.ts
 ```
 
 ### 3️⃣ 编辑脚本文件 (长期使用)
 
-编辑 `load-test/run-on-vercel.sh`:
+编辑 `load-test/run-on-production.sh`:
 
 ```bash
-VERCEL_URL="https://your-app.vercel.app"  # ← 改这里
+PROD_URL="https://xiaoan.app"  # ← 改这里
 ```
 
 然后运行:
 
 ```bash
-bash load-test/run-on-vercel.sh
+bash load-test/run-on-production.sh
 ```
 
 ---
@@ -50,14 +50,14 @@ npm run test:load:report
 
 ## 🔥 完整示例
 
-假设你的 Vercel URL 是 `https://my-chatbot.vercel.app`:
+假设你的线上 URL 是 `https://xiaoan.app`:
 
 ```bash
 # 1. 快速菜单方式（推荐首次）
 bash load-test/test-env-switcher.sh
 
 # 或者直接命令（日常使用）
-TEST_BASE_URL=https://my-chatbot.vercel.app npx ts-node load-test/playwright-ui-test.ts
+TEST_BASE_URL=https://xiaoan.app npx ts-node load-test/playwright-ui-test.ts
 
 # 2. 查看结果
 npm run test:load:report
@@ -70,20 +70,16 @@ npm run test:load:report
 ## 💡 三种工具对比
 
 | 工具 | 优点 | 适用场景 |
-|------|------|---------|
+| --- | --- | --- |
 | **菜单工具** `test-env-switcher.sh` | 交互友好，自动保存 URL | 首次使用，切换环境 |
 | **直接命令** | 最快，脚本友好 | 日常测试，CI/CD |
-| **脚本文件** `run-on-vercel.sh` | 易于编辑，可长期保存 | 定期运行 |
+| **脚本文件** `run-on-production.sh` | 易于编辑，可长期保存 | 定期运行 |
 
 ---
 
-## 📍找到你的 Vercel URL
+## 📍线上 URL
 
-访问: <https://vercel.com/dashboard>
-
-1. 找你的项目
-2. 复制 "Production URL"
-3. 应该类似: `https://project-name.vercel.app`
+线上站点部署在 Azure Container Apps，正式域名是 `https://xiaoan.app`。
 
 ---
 
@@ -91,7 +87,7 @@ npm run test:load:report
 
 运行测试后看到:
 
-```
+```text
 ✅ 成功: 10 / 10 (100%)
 📊 页面加载时间:
    平均: 1500ms
@@ -101,4 +97,4 @@ npm run test:load:report
 
 ---
 
-**需要详细文档？** 查看 [VERCEL-TESTING.md](VERCEL-TESTING.md)
+**需要详细文档？** 查看 [PRODUCTION-TESTING.md](PRODUCTION-TESTING.md)

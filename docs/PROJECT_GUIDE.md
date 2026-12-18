@@ -147,7 +147,7 @@ sequenceDiagram
 | BackExitGuard | 聊天页监听浏览器返回并触发 QuickExit | 与 QuickExit 一起维护和验收 |
 | 原生会话 | HttpOnly Cookie + 后端会话记录 | 清理 Web Storage 不会清除 Cookie/服务端记录；如要提供删除/结束会话功能，应走明确 API 流程 |
 | i18n | 服务端读 locale Cookie/语言头，客户端导入多语言资源；聊天将语言设为中文 | 当前大量内容为中文硬编码；若只做中文，应先统一 locale 流程，再裁剪字典 |
-| SEO | 多处硬编码 `anti-dv.vercel.app` | 换正式域名时统一 metadata、sitemap、robots 与页面 canonical |
+| SEO | metadata、sitemap、robots 与页面 canonical 均使用正式域名 `https://xiaoan.app`（Azure 部署） | 仍为多处硬编码；再换域名时需一并修改 |
 | Docker | Node 22、pnpm 冻结锁、多阶段构建、非 root 运行 | 运行时提供后端地址和本站 Origin；容器构建还需实际验收 |
 | TypeScript | 主 tsconfig 收录全项目 TS/TSX；专项配置只覆盖聊天链 | 删除旧源码后再删除其包，否则全量类型检查仍可能解析旧 import |
 | 构建门禁 | next.config.js 仍忽略 TypeScript/ESLint 构建错误 | 完成全量基线修复后恢复门禁 |

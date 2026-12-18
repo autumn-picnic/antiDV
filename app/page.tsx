@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     absolute: '小安 — 反家暴AI支持助手',
   },
   alternates: {
-    canonical: 'https://anti-dv.vercel.app/',
+    canonical: 'https://xiaoan.app/',
   },
   description:
     '小安是专注于反家庭暴力的AI支持助手，提供安全、保密的情感支持，24小时在线。并汇集全国庇护所、法律援助、心理咨询等资源，帮助你找到下一步。',
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     title: '小安 — 反家暴AI支持助手',
     description:
       '安全 · 保密 · 随时在线。专注于反家庭暴力的AI支持助手，提供情感支持与资源导航。',
-    url: 'https://anti-dv.vercel.app/',
+    url: 'https://xiaoan.app/',
   },
 }
 
