@@ -62,18 +62,12 @@ const normal = `(u.status='active' OR (c.user_id IS NULL AND c.expires_at>extrac
       WHERE cc.conversation_id=c.id AND cc.granted=true AND ac.granted=true
         AND (c.user_id IS NULL OR u.clerk_user_id=cc.clerk_user_id))
   )`
-// Frozen inventory of internal tests, never a grant for future conversations.
-const historical = `EXISTS (SELECT 1 FROM xiaoan_prelaunch_feedback h
-  WHERE h.conversation_id=c.id AND c.created_at<1795540356)`
-// 2026-11-25 00:00:00 Asia/Hong_Kong, evaluated per turn for existing conversations.
-const betaOwner = `(c.user_id IS NULL OR u.status='active')`
-const betaTurn = `EXISTS (SELECT 1 FROM conversation_turn_retention r
-  WHERE r.response_id=t.response_id AND r.completed_at>=1795536000)`
-const visible = `((${normal}) OR ${historical} OR (${betaOwner} AND EXISTS (
-  SELECT 1 FROM account_turns t WHERE t.conversation_id=c.id AND ${betaTurn})))`
-const turnVisible = `((${normal}) OR (${betaOwner} AND ${betaTurn}) OR EXISTS (
-  SELECT 1 FROM xiaoan_prelaunch_feedback h WHERE h.conversation_id=c.id
-    AND c.created_at<1795540356 AND t.number<=h.max_turn_number))`
+// Exclude the prelaunch placeholder deadline until the original expiry is restored.
+const liveTurn = `EXISTS (SELECT 1 FROM conversation_turn_retention r
+  WHERE r.response_id=t.response_id AND r.expires_at>extract(epoch from statement_timestamp()) AND r.expires_at<>253402214400)`
+const visible = `((${normal}) AND EXISTS (
+  SELECT 1 FROM account_turns t WHERE t.conversation_id=c.id AND ${liveTurn}))`
+const turnVisible = `((${normal}) AND ${liveTurn})`
 
 // Turn content is a json column. Cast it to jsonb once per row; OFFSET 0 keeps the planner
 // from inlining the cast into every field reference, which would reparse the full turn each time.
@@ -123,7 +117,7 @@ export async function adminConversations(actor: Actor, offset: number, view: Adm
       result = await client.query(`
           SELECT ${turnColumns}
           FROM ${turnSource}
-          WHERE c.id=$1 AND ${visible} AND ${turnVisible}
+          WHERE c.id=$1 AND ${turnVisible}
           ORDER BY t.number LIMIT 51 OFFSET $2`, [conversationId, offset])
     }
     else if ('users' in view) {
@@ -168,8 +162,7 @@ function exportFilter(scope: ExportScope): [string, unknown[]] {
 
 /**
  * Whole-download export: the caller checks the admin once, the listing and its audit commit in
- * one transaction, then turns stream in keyset batches from one read-only snapshot. This replaces
- * one HTTP request (live Clerk checks plus its own audit transaction) per conversation page.
+ * one transaction, then turns stream in keyset batches that recheck consent and expiry.
  */
 export async function* adminExport(actor: Actor, scope: ExportScope): AsyncGenerator<ExportEvent> {
   assertAdmin(actor)
@@ -193,8 +186,6 @@ export async function* adminExport(actor: Actor, scope: ExportScope): AsyncGener
     yield { type: 'conversations', items: conversations }
     if (failures) { yield { type: 'failures', items: failures } }
     if (ids.length) {
-      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
-      open = true
       // Chunks keep each visibility check to its own conversations; the keyset walks the turn primary key.
       for (let start = 0; start < ids.length; start += exportConversationChunk) {
         const chunk = ids.slice(start, start + exportConversationChunk)
@@ -206,7 +197,7 @@ export async function* adminExport(actor: Actor, scope: ExportScope): AsyncGener
             FROM ${turnSource}
             WHERE t.conversation_id = ANY($1::text[]) AND c.id = ANY($1::text[])
               AND (t.conversation_id, t.number) > ($2::text, $3::int)
-              AND ${visible} AND ${turnVisible}
+              AND ${turnVisible}
             ORDER BY t.conversation_id, t.number LIMIT ${exportTurnBatch}`, [chunk, ...after])).rows
           for (const row of rows) { yield { type: 'turn', ...row, debug: consolidateFeedbackDebug(row.debug) } }
           if (rows.length < exportTurnBatch) { break }
@@ -214,8 +205,6 @@ export async function* adminExport(actor: Actor, scope: ExportScope): AsyncGener
           after = [last.conversationId, last.number]
         }
       }
-      await client.query('COMMIT')
-      open = false
     }
     yield { type: 'end' }
   }

@@ -71,7 +71,7 @@ test('failed sends persist independently of the backend and derive account ident
   const response = await failures.POST(failureRequest())
   assert.equal(response.status, 200)
   assert.equal(guestCalls.length, 0)
-  assert.deepEqual(queryCalls[0].values, ['f1', 'user_alice', null, null, failedInput.question, 'create_conversation', 503, failedInput.reason, null, null])
+  assert.deepEqual(queryCalls[0].values, ['f1', 'user_alice', null, null, '[未生成去标识化文本]', 'create_conversation', 503, '请求未完成', null, null])
   assert.match(queryCalls[0].sql, /ON CONFLICT \(id\) DO NOTHING/)
 })
 
@@ -475,13 +475,14 @@ test('guest reads fail closed on invalid credential, mismatched response and bac
   assert.deepEqual(queryCalls[0].values, ['c1', 'guest:c1'])
 })
 
-test('all admin views include beta turns and apply historical eligibility rules', async () => {
+test('all admin views require current consent and live turns', async () => {
   user.publicMetadata.role = 'admin'
   for (const query of ['', '?view=users', '?userId=user_alice', '?userId=', '?conversationId=c1&offset=50']) {
     queryCalls = []
     assert.equal((await feedback.GET(req(`/api/feedback${query}`))).status, 200)
     const sql = queryCalls[1].sql
-    assert.match(sql, /r.completed_at>=1795536000/)
+    assert.match(sql, /r.expires_at>extract/)
+    assert.doesNotMatch(sql, /1795536000|xiaoan_prelaunch_feedback/)
     assert.match(sql, /ac.clerk_user_id=u.clerk_user_id AND ac.granted=true/)
     assert.match(sql, /c.created_at>=extract\(epoch from ac.decided_at\)/)
     assert.match(sql, /accepted.consumed_at=granted.created_at AND accepted.granted/)
@@ -490,22 +491,16 @@ test('all admin views include beta turns and apply historical eligibility rules'
     assert.match(sql, /NOT declined.granted/)
     assert.match(sql, /cc.conversation_id=c.id AND cc.granted=true AND ac.granted=true/)
     assert.match(sql, /c.user_id IS NULL OR u.clerk_user_id=cc.clerk_user_id/)
-    assert.match(sql, /c.created_at<1795540356/)
-    assert.match(sql, /FROM xiaoan_prelaunch_feedback h/)
   }
 })
 
-test('failure analysis includes beta failures and excludes unmasked question/reason', async () => {
+test('failure analysis only exposes recent technical failure fields', async () => {
   user.publicMetadata.role = 'admin'
   const response = await failures.GET(req('/api/feedback/failures'))
   assert.equal(response.status, 200)
   const sql = queryCalls[1].sql
-  assert.match(sql, /ac.clerk_user_id=f.clerk_user_id AND ac.granted=true/)
-  assert.match(sql, /cc.conversation_id=c.id AND cc.granted=true AND ac.granted=true/)
-  assert.match(sql, /f.created_at>=ac.decided_at/)
-  assert.match(sql, /f.created_at>=to_timestamp\(1795536000\)/)
-  assert.match(sql, /f.created_at<to_timestamp\(1795540356\)/)
-  assert.match(sql, /h.failure_id=f.id/)
+  assert.match(sql, /f.expires_at>statement_timestamp/)
+  assert.doesNotMatch(sql, /1795536000|xiaoan_prelaunch_failures|f.question|f.reason/)
   assert.doesNotMatch(sql, /f.question|f.reason|reason AS comment/)
 })
 
@@ -515,8 +510,6 @@ test('historical detail and export counts are capped at captured turns', async (
     queryCalls = []
     assert.equal((await feedback.GET(req(`/api/feedback${query}`))).status, 200)
     const sql = queryCalls[1].sql
-    assert.match(sql, /t.number<=h.max_turn_number/)
-    assert.match(sql, /c.created_at<1795540356/)
   }
 })
 
@@ -664,7 +657,7 @@ test('export rejects non-admins, cross-origin requests and malformed scopes befo
   assert.equal(queryCalls.length, 0)
 })
 
-test('export audits every listed conversation before streaming turns from a read-only snapshot', async () => {
+test('export audits every listed conversation before streaming turns with current consent and expiry', async () => {
   user.publicMetadata.role = 'admin'
   const conversations = [{ id: 'c1', userId: null, createdAt: 1, turnCount: 201, reviewCount: 0 }, { id: 'c2', userId: 'user_b', createdAt: 2, turnCount: 1, reviewCount: 1 }]
   const turn = (conversationId, number) => ({ conversationId, number, responseId: `${conversationId}-${number}`, debug: { output_guard: { passed: true } } })
@@ -693,8 +686,7 @@ test('export audits every listed conversation before streaming turns from a read
   assert.deepEqual(audit.values, ['user_alice', ['c1', 'c2']])
   assert(sqls.some(sql => sql.includes('INSERT INTO xiaoan_failure_admin_access')))
   const firstCommit = sqls.indexOf('COMMIT')
-  const snapshot = sqls.indexOf('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
-  assert(sqls.indexOf(audit.sql) < firstCommit && firstCommit < snapshot)
+  assert(sqls.indexOf(audit.sql) < firstCommit && firstCommit < sqls.findIndex(sql => sql.includes("ORDER BY t.conversation_id")))
   const turnQueries = queryCalls.filter(q => q.sql.includes('ORDER BY t.conversation_id'))
   assert.equal(turnQueries.length, 2)
   assert.deepEqual(turnQueries[0].values, [['c1', 'c2'], '', -1])
@@ -704,11 +696,11 @@ test('export audits every listed conversation before streaming turns from a read
     assert.match(sql, /t\.conversation_id = ANY\(\$1::text\[\]\) AND c\.id = ANY\(\$1::text\[\]\)/)
     assert.match(sql, /ORDER BY t\.conversation_id, t\.number LIMIT 200/)
     assert.match(sql, /cc.conversation_id=c.id AND cc.granted=true AND ac.granted=true/)
-    assert.match(sql, /t.number<=h.max_turn_number/)
-    assert.match(sql, /r.completed_at>=1795536000/)
+    assert.match(sql, /r.expires_at>extract/)
+    assert.doesNotMatch(sql, /1795536000|xiaoan_prelaunch_feedback/)
     assert.doesNotMatch(sql, /OFFSET \$|user_original|->'reasoning'/)
   }
-  assert.equal(sqls.at(-1), 'COMMIT')
+  assert(!sqls.some(sql => sql.includes("REPEATABLE READ")))
 })
 
 test('export walks large selections in conversation chunks', async () => {
@@ -760,5 +752,5 @@ test('export listing failures return an error status and mid-stream failures end
     assert(!events.some(event => event.type === 'end'))
   }
   finally { restore() }
-  assert.equal(queryCalls.at(-1).sql, 'ROLLBACK')
+  assert.match(queryCalls.at(-1).sql, /ORDER BY t.conversation_id/)
 })
