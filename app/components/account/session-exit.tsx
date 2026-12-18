@@ -15,7 +15,9 @@ function withTimeout<T>(promise: Promise<T>) {
  */
 async function clerkSignedOut(clerk: ReturnType<typeof useClerk>) {
   try {
-    await withTimeout(clerk.signOut())
+    // A callback replaces Clerk's default navigation to afterSignOutUrl ('/'): the exit page
+    // must stay on screen until it leaves for the neutral site, not flash the XiaoAn homepage.
+    await withTimeout(clerk.signOut(async () => {}))
     return true
   }
   catch {
