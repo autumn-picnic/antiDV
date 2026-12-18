@@ -24,3 +24,25 @@ export function pageOffset(value: string | null): number {
   if (!/^\d{1,8}$/.test(value)) { throw new AccessError(400, '分页参数无效') }
   return Number(value)
 }
+
+export type ExportScope
+  = { scope: 'all' }
+    | { scope: 'users', userIds: (string | null)[] }
+    | { scope: 'conversations', conversationIds: string[] }
+
+const maxExportIds = 5000
+export function validateExportScope(value: unknown): ExportScope {
+  const invalid = () => new AccessError(400, '导出范围格式无效')
+  if (!value || typeof value !== 'object' || Array.isArray(value)) { throw invalid() }
+  const data = value as Record<string, unknown>
+  const keys = Object.keys(data)
+  const list = (key: string, allowGuest: boolean) => {
+    const items = data[key]
+    if (keys.length !== 2 || !Array.isArray(items) || !items.length || items.length > maxExportIds) { throw invalid() }
+    return [...new Set(items.map(item => allowGuest && item === null ? null : validateId(item)))]
+  }
+  if (data.scope === 'all' && keys.length === 1) { return { scope: 'all' } }
+  if (data.scope === 'users') { return { scope: 'users', userIds: list('userIds', true) } }
+  if (data.scope === 'conversations') { return { scope: 'conversations', conversationIds: list('conversationIds', false) as string[] } }
+  throw invalid()
+}
