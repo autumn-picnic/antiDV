@@ -73,7 +73,7 @@ export function lockReason(created: number, now = Date.now()): LockReason {
  * current Clerk session, so they cannot unlock a different or expired session.
  */
 export const loginTabsChannel = 'xiaoan.login-tabs'
-export type LoginTabMessage = { type: 'request' | 'grant', created: number }
+export interface LoginTabMessage { type: 'request' | 'grant', created: number }
 
 export function answerLoginTab(message: unknown, created: number | undefined, now = Date.now()): LoginTabMessage | 'adopted' | null {
   if (!message || typeof message !== 'object' || !created || !withinWeek(created, now)) { return null }
