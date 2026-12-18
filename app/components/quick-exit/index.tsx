@@ -2,12 +2,12 @@
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 
-import { leaveForWeather, markQuickExit } from '@/lib/quick-exit'
+import { leaveForNeutralSite, markQuickExit, neutralSiteTitle } from '@/lib/quick-exit'
 
 function hideAndClear() {
   document.documentElement.style.visibility = 'hidden'
   document.body.style.display = 'none'
-  document.title = '天气'
+  document.title = neutralSiteTitle
   window.dispatchEvent(new Event('xiaoan:quick-exit'))
   try { localStorage.clear() } catch {}
   try { sessionStorage.clear() } catch {}
@@ -28,7 +28,7 @@ export function quickEscape() {
       headers: { 'X-Quick-Exit': '1' },
     }).catch(() => {})
   }
-  finally { leaveForWeather() }
+  finally { leaveForNeutralSite() }
 }
 
 export default function QuickExit() {

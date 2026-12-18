@@ -1,18 +1,21 @@
-export const weatherUrl = 'https://www.weather.com.cn/'
+// Neutral, fast, widely used and reachable in mainland China and abroad.
+export const neutralSiteUrl = 'https://www.baidu.com/'
+// Matches the destination's own tab title while the page is hidden before navigation.
+export const neutralSiteTitle = '百度一下，你就知道'
 const exitKey = 'xiaoan.quickExitAt'
 
 export function markQuickExit() {
   try { sessionStorage.setItem(exitKey, String(Date.now())) } catch {}
 }
 
-export function leaveForWeather() {
+export function leaveForNeutralSite() {
   // Session revocation also clears origin storage via Clear-Site-Data.
   markQuickExit()
   const meta = document.createElement('meta')
   meta.name = 'referrer'
   meta.content = 'no-referrer'
   document.head.append(meta)
-  window.location.replace(weatherUrl)
+  window.location.replace(neutralSiteUrl)
 }
 
 // Runs in <head>, before sensitive server-rendered content can paint.
@@ -31,7 +34,7 @@ export const exitHistoryScript = `(() => {
       meta.name = 'referrer'
       meta.content = 'no-referrer'
       document.head.append(meta)
-      location.replace(${JSON.stringify(weatherUrl)})
+      location.replace(${JSON.stringify(neutralSiteUrl)})
       return false
     }
     root.style.visibility = ''

@@ -84,14 +84,14 @@ const base = process.env.TEST_BASE_URL || 'http://localhost:3000'
     assert.equal(await page.locator('#chat-input').evaluate(e => e === document.activeElement), true)
   }
   results.push('320px and 390px layouts, input focus and no document horizontal overflow')
-  const weather = 'https://www.weather.com.cn/'
-  await page.route(weather, route => route.fulfill({ contentType: 'text/html', body: 'Weather' }))
+  const neutralSite = 'https://www.baidu.com/'
+  await page.route(neutralSite, route => route.fulfill({ contentType: 'text/html', body: 'Baidu' }))
   await page.route(base + '/api/session/clear', route => route.abort())
-  const navigation = page.waitForRequest(weather)
+  const navigation = page.waitForRequest(neutralSite)
   await page.getByRole('button', { name: '快速离开此页面', exact: true }).click()
-  await page.waitForURL(weather)
+  await page.waitForURL(neutralSite)
   assert.equal((await navigation).headers().referer, undefined)
-  results.push('quick exit reaches weather without referrer even when cleanup fails')
+  results.push('quick exit reaches the neutral site without referrer even when cleanup fails')
   assert.deepEqual(errors, [])
   fs.writeFileSync('/tmp/xiaoan-browser-results.json', JSON.stringify({ results, errors }, null, 2))
   console.log(JSON.stringify({ results, errors }, null, 2))
