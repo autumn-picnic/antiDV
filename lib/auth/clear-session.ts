@@ -1,6 +1,11 @@
 import type { NextRequest } from 'next/server'
 import { ANALYSIS_CONSENT_COOKIE } from '@/lib/privacy/analysis-consent'
 
+/** Server-side revocation result only: no Clear-Site-Data and no cookie expiry. */
+export function revokedSessionResponse(revoked: boolean) {
+  return Response.json({ cleared: false, revoked }, { status: revoked ? 200 : 503, headers: { 'Cache-Control': 'no-store' } })
+}
+
 /** Clear local credentials only. Never DELETE conversations or account records. */
 export function clearedSessionResponse(request: NextRequest, revoked: boolean) {
   // A late keepalive response must not erase the tab’s Back guard after navigation.

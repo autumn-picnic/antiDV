@@ -74,11 +74,12 @@ sequenceDiagram
   participant Clerk as Clerk
   participant DB as Chatflow数据库
   Browser->>Browser: 立即隐藏敏感页面，清理Web Storage
-  Browser->>Site: /exit → POST /api/session/clear
+  Browser->>Site: /exit → POST /api/session/clear（X-Session-Clear: revoke-only）
   Site->>Clerk: 撤销当前活动session
-  Site-->>Browser: 过期Cookie + Clear-Site-Data
+  Site-->>Browser: 仅返回撤销结果，不清Cookie
   Browser->>Clerk: SDK signOut 清理Clerk客户端会话
-  Browser->>Site: 再次清理本站Cookie
+  Browser->>Site: POST /api/session/clear（完整清理）
+  Site-->>Browser: 过期Cookie + Clear-Site-Data
   Browser->>Browser: 跳转中性外站
   Note over DB: 不执行删除；历史继续保存
   Browser->>Clerk: 下次重新登录
@@ -86,7 +87,9 @@ sequenceDiagram
   Site->>DB: 经后端读取账号所属历史
 ```
 
-本站接口过期 `/`、`/v1`、`/feedback` 下的已知会话 Cookie，包括旧 session_id、feedback_auth；同时过期本次请求中可见的其他本站 Cookie。设置 `Clear-Site-Data: "cookies", "storage", "cache"`，并由 Clerk SDK 处理 Clerk 自己域上的退出。
+本站接口过期 `/`、`/v1`、`/feedback` 下的已知会话 Cookie，包括旧 session_id、feedback_auth；同时过期本次请求中可见的其他本站 Cookie。设置 `Clear-Site-Data: "cookies", "storage", "cache"`。
+
+顺序要求：`Clear-Site-Data: "cookies"` 作用于整个可注册域名（`xiaoan.app`），会同时清掉 Clerk Frontend API 子域（`clerk.xiaoan.app`）的 Cookie。因此退出页第一次调用带 `X-Session-Clear: revoke-only`，只在服务端撤销 session、不下发清除指令；随后 SDK `signOut` 仍带着 Clerk Cookie 正常退出；最后一次调用才完整清理。若先清 Cookie，`signOut` 会收到 401 `signed_out`，退出页误报失败（2026-12-17 线上复现）。`signOut` 被拒绝时（例如注销账号已提前清理），退出页以 Clerk 客户端重新加载后的实际状态判断是否已退出。
 
 生产若使用父域 Cookie，需配置 `FRONTEND_COOKIE_DOMAIN`。不存储识别码、聊天正文或登录 token 到 localStorage/sessionStorage。登录状态下 Clerk 仍需要会话 Cookie；“不留 Cookie”指完成退出后的状态。
 

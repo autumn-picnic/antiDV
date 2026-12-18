@@ -321,6 +321,27 @@ test('late quick exit cleanup revokes the session without erasing the tab histor
   assert.deepEqual(revoked, ['sess_1'])
   assert.equal(response.headers.get('Clear-Site-Data'), '"cookies", "cache"')
 })
+test('revoke-only logout step keeps Clerk cookies so clerk.signOut() can still run', async () => {
+  const response = await clear.POST(req('/api/session/clear', { method: 'POST', headers: { Origin: 'https://site.example', Cookie: '__session=jwt; __client_uat=1', 'X-Session-Clear': 'revoke-only' } }))
+  assert.equal(response.status, 200)
+  assert.deepEqual(revoked, ['sess_1'])
+  assert.deepEqual(await response.json(), { cleared: false, revoked: true })
+  assert.equal(response.headers.get('Clear-Site-Data'), null)
+  assert.equal(response.headers.getSetCookie().length, 0)
+  assert.equal(queryCalls.length, 0)
+})
+test('revoke-only logout step reports Clerk failure without clearing', async () => {
+  failClerk = true
+  const response = await clear.POST(req('/api/session/clear', { method: 'POST', headers: { Origin: 'https://site.example', 'X-Session-Clear': 'revoke-only' } }))
+  assert.equal(response.status, 503)
+  assert.equal((await response.json()).revoked, false)
+  assert.equal(response.headers.get('Clear-Site-Data'), null)
+})
+test('cross-origin revoke-only request is rejected', async () => {
+  const response = await clear.POST(req('/api/session/clear', { method: 'POST', headers: { Origin: 'https://evil.example', 'X-Session-Clear': 'revoke-only' } }))
+  assert.equal(response.status, 403)
+  assert.equal(revoked.length, 0)
+})
 test('logout still expires cookies on Clerk failure but does not claim success', async () => {
   failClerk = true
   const response = await clear.POST(req('/api/session/clear', { method: 'POST', headers: { Origin: 'https://site.example' } }))
