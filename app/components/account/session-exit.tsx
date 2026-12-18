@@ -4,6 +4,27 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { leaveForWeather } from '@/lib/quick-exit'
 
+function withTimeout<T>(promise: Promise<T>) {
+  return Promise.race([promise, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000))])
+}
+
+/**
+ * Sign-out is complete when Clerk no longer reports a session. A sign-out request can be
+ * rejected because the browser has no Clerk session left (e.g. account deletion already
+ * cleared site data, or a retry); reload the client and judge by its actual state.
+ */
+async function clerkSignedOut(clerk: ReturnType<typeof useClerk>) {
+  try {
+    await withTimeout(clerk.signOut())
+    return true
+  }
+  catch {
+    try { await withTimeout(clerk.client?.reload?.() ?? Promise.resolve()) }
+    catch { /* Judge by the state Clerk already has. */ }
+    return !clerk.session
+  }
+}
+
 export default function SessionExit() {
   const clerk = useClerk()
   const running = useRef(false)
@@ -13,20 +34,23 @@ export default function SessionExit() {
     running.current = true
     setError(false)
     try {
-      // Server revocation happens first while the credential is still available.
+      // 1. Revoke the session server-side while the credential is still available.
+      //    Revoke-only: Clear-Site-Data here would also wipe Clerk's own cookies
+      //    (same registrable domain) and make clerk.signOut() fail with 401 signed_out.
       const response = await fetch('/api/session/clear', {
         method: 'POST',
         credentials: 'include',
         cache: 'no-store',
+        headers: { 'X-Session-Clear': 'revoke-only' },
         signal: AbortSignal.timeout(8000),
       })
       const result = await response.json()
       if (!response.ok || !result.revoked) { throw new Error('Sign-out incomplete') }
-      // Clerk also clears its own frontend-domain cookies. Do not reload a provider page afterwards.
-      await Promise.race([clerk.signOut(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000))])
+      // 2. Clerk clears its own frontend-domain state. Do not reload a provider page afterwards.
+      if (!await clerkSignedOut(clerk)) { throw new Error('Clerk sign-out incomplete') }
       localStorage.clear()
       sessionStorage.clear()
-      // Clear cookies that Clerk may have refreshed during SDK sign-out.
+      // 3. Only now clear every cookie, storage and cache entry for the site.
       const cleared = await fetch('/api/session/clear', { method: 'POST', credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000) })
       if (!cleared.ok) { throw new Error('Cleanup incomplete') }
       leaveForWeather()
