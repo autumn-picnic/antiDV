@@ -1,11 +1,12 @@
 /* stylelint-disable -- Approved layout overrides legacy chat styles in cascade order. */
-.figma-chat-shell { --chat-header-height: 112px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--color-bg); color: var(--color-text); }
+.figma-chat-shell { --chat-header-height: 100px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--color-bg); color: var(--color-text); }
 .figma-chat-shell button:focus-visible, .figma-chat-shell a:focus-visible, .figma-chat-shell summary:focus-visible { outline: 2px solid var(--color-link); outline-offset: 3px; }
 .figma-chat-shell button:disabled { cursor: not-allowed; opacity: .55; }
+body:has(.chat-header) .quick-exit-slot { top: 3px; }
 .chat-header { flex-shrink: 0; position: relative; z-index: 60; background: white; }
-.chat-brand-row { height: 56px; display: flex; align-items: center; padding: 0 28px; padding-right: 140px; }
+.chat-brand-row { height: 50px; display: flex; align-items: center; padding: 0 28px; padding-right: 140px; }
 .chat-brand { color: var(--color-link); font-size: 28px; font-weight: 700; }
-.chat-toolbar { position: static; top: auto; right: auto; width: 100%; height: 55px; grid-template-rows: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 800px; margin: 0 auto; padding: 0 12px; }
+.chat-toolbar { position: static; top: auto; right: auto; width: 100%; height: 50px; grid-template-rows: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 800px; margin: 0 auto; padding: 0 12px; }
 :is(.chat-toolbar > button, .chat-new-menu > summary), .chat-toolbar .chat-account-menu > :is(summary, .chat-account-loading) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 4px 12px; border-radius: 10px; color: var(--color-text); font-size: 14px; cursor: pointer; }
 .chat-toolbar .chat-account-menu > .chat-account-loading { min-width: 0; cursor: default; }
 :is(.chat-toolbar > button, .chat-new-menu > summary):hover, .chat-toolbar .chat-new-menu[open] > summary, .chat-toolbar .chat-account-menu > summary:hover, :is(.chat-toolbar > button, .chat-new-menu > summary)[aria-expanded="true"], .chat-toolbar .chat-account-menu[open] > summary { background: var(--color-warm-sand); }
@@ -13,7 +14,7 @@
 :is(.chat-toolbar > button, .chat-new-menu > summary) > .chat-toolbar-chevron { width: 12px; height: 12px; }
 .chat-toolbar > div { min-width: 0; }
 .chat-toolbar .chat-account-menu { width: 100%; }
-.chat-toolbar .chat-account-menu > :is(summary, .chat-account-loading) { height: 100%; min-height: 55px; border-radius: 10px; }
+.chat-toolbar .chat-account-menu > :is(summary, .chat-account-loading) { height: 100%; min-height: 44px; border-radius: 10px; }
 .chat-toolbar summary::-webkit-details-marker { display: none; }
 .chat-new-menu { position: relative; min-width: 0; }
 .chat-new-menu > summary { height: 100%; list-style: none; }
@@ -145,7 +146,7 @@
 .figma-chat-shell .chat-starters svg { flex: none; color: var(--color-text-muted); }
 .figma-chat-shell .chat-resource-shortcuts {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 8px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -155,19 +156,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   flex: 0 0 auto;
-  min-height: 40px;
-  padding: 4px 12px;
-  border: 1px solid var(--color-border);
+  min-height: 34px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 78%, white);
   border-radius: 999px;
   background: white;
   color: var(--color-text);
-  font-size: 13px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .chat-resource-chip-icon { display: flex; color: var(--color-link); }
-.chat-resource-chip-icon svg { width: 16px; height: 16px; }
+.chat-resource-chip-icon svg { width: 13px; height: 13px; }
 .figma-chat-shell .chat-resource-chip:hover { background: var(--color-peach); }
 .figma-chat-shell .chat-composer { padding: 6px !important; border-radius: 29px; gap: 8px; }
 .figma-chat-shell .chat-microphone { flex: none; background: var(--color-warm-sand); }
@@ -193,11 +194,11 @@
 }
 
 @media (min-width: 960px) {
-  .figma-chat-shell { --chat-header-height: 88px; }
+  .figma-chat-shell { --chat-header-height: 76px; }
   .chat-header { display: grid; grid-template-columns: 160px 1fr 160px; align-items: center; height: var(--chat-header-height); }
   .chat-brand-row { padding: 0 0 0 48px; }
   .chat-header .chat-toolbar { max-width: 540px; }
-  body:has(.chat-header) .quick-exit-slot { top: 22px; right: 32px; }
+  body:has(.chat-header) .quick-exit-slot { top: 16px; right: 32px; }
 }
 .figma-chat-shell .chat-starters button:is(:hover, :focus-visible) { background: var(--color-peach); color: var(--color-link); }
 @media (prefers-contrast: more) { .figma-chat-shell .chat-starters button { color: var(--color-link); } }
