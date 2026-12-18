@@ -10,6 +10,7 @@ interface ResourceItem {
     desc: string
     href: string
     isExternal?: boolean
+    hiddenInChat?: boolean
     tags: string[]
     /** Keywords in AI responses that should surface this resource */
     keywords: string[]
@@ -18,6 +19,7 @@ interface ResourceItem {
 const ALL_RESOURCES: ResourceItem[] = [
     {
         id: 'stories',
+        hiddenInChat: true,
         title: '幸存者故事',
         desc: '故事内容正在整理中，敬请期待。',
         href: '/stories',
@@ -52,12 +54,14 @@ const ALL_RESOURCES: ResourceItem[] = [
 
 /* ─── Dynamic Matching Engine ───────────────────────────── */
 
+const chatResources = ALL_RESOURCES.filter(resource => !resource.hiddenInChat)
+
 function matchResources(chatMessage: string): ResourceItem[] {
-    if (!chatMessage || chatMessage.trim() === '') { return ALL_RESOURCES }
+    if (!chatMessage || chatMessage.trim() === '') { return chatResources }
 
     const text = chatMessage.toLowerCase()
 
-    const scored = ALL_RESOURCES.map(resource => {
+    const scored = chatResources.map(resource => {
         const score = resource.keywords.reduce((acc, kw) => {
             return acc + (text.includes(kw) ? 1 : 0)
         }, 0)
@@ -104,7 +108,7 @@ const resourceIcons: Record<string, React.ReactNode> = {
 
 export function ResourceShortcuts() {
     return <nav className="chat-resource-shortcuts" aria-label="支持资源">
-        {ALL_RESOURCES.map(resource => <Link key={resource.id} href={resource.href} className="chat-resource-chip">
+        {chatResources.map(resource => <Link key={resource.id} href={resource.href} className="chat-resource-chip">
             <span className="chat-resource-chip-icon">{resourceIcons[resource.id]}</span>
             <span>{resource.title}</span>
         </Link>)}
