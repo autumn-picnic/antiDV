@@ -91,8 +91,8 @@ export default function PrivacyPage() {
               <p>我们建议与小安对话时，避免提及真实的个人信息。如果有提及个人信息，小安也设置了应对方式：每条消息在交给小安的 AI 模型之前，会先经过识别：姓名、手机号、邮箱、身份证号、地址、单位等会被替换成「已隐藏」的占位符，AI 模型只看到占位符。</p>
               <figure className="privacy-example">
                 <figcaption>脱敏示例</figcaption>
-                <p><span>你的原话</span><span>他每天晚上给我打电话，我的号码是 138……</span></p>
-                <p><span>AI 看到的</span><span>他每天晚上给我打电话，我的号码是 <mark>[电话已隐藏]</mark></span></p>
+                <div className="privacy-example-row"><span>你的原话</span><span>他每天晚上给我打电话，我的号码是 138……</span></div>
+                <div className="privacy-example-row"><span>AI 看到的</span><span>他每天晚上给我打电话，我的号码是 <mark>[电话已隐藏]</mark></span></div>
               </figure>
               <h3>请注意这些限制</h3>
               <ul>

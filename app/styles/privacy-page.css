@@ -98,13 +98,12 @@
   gap: 8px;
   min-height: 44px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--color-border);
   font-size: 14px;
   line-height: 1.5;
 }
 
-.privacy-toc li:last-child a {
-  border-bottom: none;
+.privacy-toc li + li {
+  border-top: 1px solid var(--color-border);
 }
 
 .privacy-toc a span {
@@ -173,11 +172,11 @@
   list-style: disc;
 }
 
-.privacy-section li {
+.privacy-section ul > li {
   padding-left: 6px;
 }
 
-.privacy-section li + li {
+.privacy-section ul > li + li {
   margin-top: 10px;
 }
 
@@ -218,18 +217,18 @@
   font-weight: 600;
 }
 
-.privacy-example p {
+.privacy-example-row {
   display: grid;
   grid-template-columns: 5.5em minmax(0, 1fr);
   gap: 12px;
   margin: 0;
 }
 
-.privacy-example p + p {
+.privacy-example-row + .privacy-example-row {
   margin-top: 6px;
 }
 
-.privacy-example p span:first-child {
+.privacy-example .privacy-example-row > span:first-child {
   color: var(--color-text-muted);
   font-size: 14px;
   line-height: 1.9;
@@ -276,15 +275,15 @@
   text-align: left;
 }
 
-.privacy-table thead th {
-  background: var(--color-peach);
-  font-weight: 600;
-}
-
 .privacy-table th,
 .privacy-table td {
   padding: 12px 16px;
   vertical-align: top;
+}
+
+.privacy-table thead th {
+  background: var(--color-peach);
+  font-weight: 600;
 }
 
 .privacy-table tbody tr + tr {
@@ -337,8 +336,8 @@
     column-gap: 20px;
   }
 
-  .privacy-toc li:nth-last-child(2) a {
-    border-bottom: none;
+  .privacy-toc li:nth-child(2) {
+    border-top: none;
   }
 }
 
@@ -369,15 +368,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .privacy-toc li:nth-last-child(2) a {
-    border-bottom: 1px solid var(--color-border);
+  .privacy-toc li:nth-child(2) {
+    border-top: 1px solid var(--color-border);
   }
 
   .privacy-section {
     font-size: 15px;
   }
 
-  .privacy-example p {
+  .privacy-example-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
@@ -392,7 +391,7 @@
     width: 1px;
     height: 1px;
     overflow: hidden;
-    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
   }
 
   .privacy-table,
