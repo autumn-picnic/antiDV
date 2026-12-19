@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { isIP } from 'node:net'
 import type { NextRequest } from 'next/server'
 import { BackendError, fetchBackend } from '@/lib/backend'
@@ -27,6 +27,52 @@ function allowedMethods(path: string): string[] {
   return []
 }
 
+function isGuestChatRequest(method: string, path: string) {
+  return method === 'POST' && (path === '/v1/conversations'
+    || /^\/v1\/conversations\/[a-zA-Z0-9_-]+\/responses(?:\/stream)?$/.test(path))
+}
+
+function decodeBase64Json(value: string): Record<string, unknown> | null {
+  try {
+    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'))
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null
+  }
+  catch { return null }
+}
+
+function verifyBotVerdict(token: string | null, path: string, guest: string, secret: string) {
+  if (!token || token.length > 2048 || !secret) { return null }
+  const parts = token.split('.')
+  if (parts.length !== 3) { return null }
+  const [encodedHeader, encodedPayload, encodedSignature] = parts
+  const header = decodeBase64Json(encodedHeader)
+  const claims = decodeBase64Json(encodedPayload)
+  if (header?.alg !== 'HS256' || header.typ !== 'JWT' || !claims) { return null }
+  const expected = createHmac('sha256', secret).update(`${encodedHeader}.${encodedPayload}`).digest('base64url')
+  const actualBytes = Buffer.from(encodedSignature)
+  const expectedBytes = Buffer.from(expected)
+  if (actualBytes.length !== expectedBytes.length || !timingSafeEqual(actualBytes, expectedBytes)) { return null }
+  const now = Math.floor(Date.now() / 1000)
+  if (claims.iss !== 'xiaoan-edge' || claims.aud !== 'xiaoan-bot-verdict' || claims.path !== path
+    || claims.sub !== createHash('sha256').update(guest).digest('hex')
+    || !['allow', 'verified'].includes(String(claims.bot))
+    || typeof claims.iat !== 'number' || typeof claims.exp !== 'number'
+    || !Number.isInteger(claims.iat) || !Number.isInteger(claims.exp)
+    || claims.iat > now + 5 || claims.exp < now || claims.exp - claims.iat > 60) { return null }
+  return String(claims.bot)
+}
+
+function guestCheck(path: string, guest: string, bot: string, secret: string) {
+  const now = Math.floor(Date.now() / 1000)
+  const encodedHeader = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
+  const encodedPayload = Buffer.from(JSON.stringify({
+    iss: 'xiaoan-gateway', aud: 'xiaoan-guest-check', path,
+    sub: createHash('sha256').update(guest).digest('hex'), bot, iat: now, exp: now + 30,
+  })).toString('base64url')
+  const input = `${encodedHeader}.${encodedPayload}`
+  return `${input}.${createHmac('sha256', secret).update(input).digest('base64url')}`
+}
+
 /** Same-origin gateway. Cookie paths remain /v1; no user-hash identity translation. */
 export async function proxyChatflow(request: NextRequest) {
   const path = request.nextUrl.pathname
@@ -51,7 +97,7 @@ export async function proxyChatflow(request: NextRequest) {
   }
   // Azure appends the actual connecting IP on the right; earlier values can be forged.
   const contextSecret = process.env.FEEDBACK_CONTEXT_SECRET
-  const captureContext = /\/responses(?:\/stream)?$/.test(path)
+  const captureContext = request.method === 'POST' && (path === '/v1/conversations' || /\/responses(?:\/stream)?$/.test(path))
   if (captureContext && contextSecret && process.env.CONTAINER_APP_NAME) {
     const ip = request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || ''
     if (isIP(ip)) {
@@ -85,6 +131,11 @@ export async function proxyChatflow(request: NextRequest) {
       throw new AccessError(401, '请先登录')
     }
     if (receipt) { headers.set('Cookie', `${deletionReceipt}=${receipt}`) }
+    if (!actor && isGuestChatRequest(request.method, path)) {
+      const guest = request.cookies.get('xiaoan_guest')?.value || ''
+      const bot = verifyBotVerdict(request.headers.get('x-xiaoan-bot-verdict'), path, guest, process.env.BOT_VERIFICATION_SECRET || '')
+      if (bot && contextSecret) { headers.set('x-xiaoan-guest-check', guestCheck(path, guest, bot, contextSecret)) }
+    }
     let body: BodyInit | undefined
     if (path === '/v1/me') {
       const input = await request.json().catch(() => null)

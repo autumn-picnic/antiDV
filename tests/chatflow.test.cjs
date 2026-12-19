@@ -1,5 +1,6 @@
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
+const { createHash, createHmac } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const Module = require('node:module')
@@ -33,7 +34,7 @@ const { fetchBackend } = load('lib/backend.ts')
 const { proxyChatflow } = load('app/api/utils/proxy.ts')
 const { NextRequest } = require('next/server')
 const originalFetch = globalThis.fetch
-const envKeys = ['BACKEND_API_URL', 'BACKEND_API_KEY', 'BACKEND_API_KEY_HEADER', 'FRONTEND_ORIGIN']
+const envKeys = ['BACKEND_API_URL', 'BACKEND_API_KEY', 'BACKEND_API_KEY_HEADER', 'FRONTEND_ORIGIN', 'FEEDBACK_CONTEXT_SECRET', 'BOT_VERIFICATION_SECRET']
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]))
 afterEach(() => {
   mockActor = { userId: 'user_test', sessionId: 'sess_test', role: 'user', token: 'verified-token' }
@@ -317,6 +318,57 @@ test('guest can create a conversation and receive its HttpOnly credential', asyn
   const response = await proxyChatflow(new NextRequest('https://frontend.example/v1/conversations', { method: 'POST', headers: { Origin: 'https://frontend.example' } }))
   assert.equal(response.status, 201)
   assert.match(response.headers.getSetCookie()[0], /HttpOnly/)
+})
+
+test('guest chat forwards a gateway assertion only after a valid edge bot verdict', async () => {
+  mockActor = null
+  process.env.BACKEND_API_URL = 'https://backend.example'
+  process.env.FRONTEND_ORIGIN = 'https://frontend.example'
+  process.env.FEEDBACK_CONTEXT_SECRET = 'test-gateway-secret-with-sufficient-entropy'
+  process.env.BOT_VERIFICATION_SECRET = 'test-edge-secret-with-sufficient-entropy'
+  const now = Math.floor(Date.now() / 1000)
+  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const sign = (claims, secret) => {
+    const h = encode({ alg: 'HS256', typ: 'JWT' }); const p = encode(claims); const input = `${h}.${p}`
+    return `${input}.${createHmac('sha256', secret).update(input).digest('base64url')}`
+  }
+  let forwarded = false
+  globalThis.fetch = async (_, init) => {
+    const token = init.headers.get('x-xiaoan-guest-check')
+    assert.ok(token)
+    const [header, payload, signature] = token.split('.')
+    const input = `${header}.${payload}`
+    assert.equal(signature, createHmac('sha256', process.env.FEEDBACK_CONTEXT_SECRET).update(input).digest('base64url'))
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString())
+    assert.equal(claims.path, '/v1/conversations/c1/responses/stream')
+    assert.equal(claims.sub, createHash('sha256').update('guest-token').digest('hex'))
+    assert.equal(claims.bot, 'verified')
+    forwarded = true
+    return Response.json({ ok: true })
+  }
+  const verdict = sign({ iss: 'xiaoan-edge', aud: 'xiaoan-bot-verdict', path: '/v1/conversations/c1/responses/stream',
+    sub: createHash('sha256').update('guest-token').digest('hex'), bot: 'verified', iat: now, exp: now + 30 }, process.env.BOT_VERIFICATION_SECRET)
+  const response = await proxyChatflow(new NextRequest('https://frontend.example/v1/conversations/c1/responses/stream', {
+    method: 'POST', headers: { Origin: 'https://frontend.example', Cookie: 'xiaoan_guest=guest-token', 'x-xiaoan-bot-verdict': verdict }, body: JSON.stringify({ message: '合成测试' }),
+  }))
+  assert.equal(response.status, 200)
+  assert.equal(forwarded, true)
+})
+
+test('guest chat does not mint a gateway assertion without edge verification', async () => {
+  mockActor = null
+  process.env.BACKEND_API_URL = 'https://backend.example'
+  process.env.FRONTEND_ORIGIN = 'https://frontend.example'
+  process.env.FEEDBACK_CONTEXT_SECRET = 'test-gateway-secret-with-sufficient-entropy'
+  process.env.BOT_VERIFICATION_SECRET = 'test-edge-secret-with-sufficient-entropy'
+  globalThis.fetch = async (_, init) => {
+    assert.equal(init.headers.get('x-xiaoan-guest-check'), null)
+    return Response.json({ ok: true })
+  }
+  const response = await proxyChatflow(new NextRequest('https://frontend.example/v1/conversations/c1/responses/stream', {
+    method: 'POST', headers: { Origin: 'https://frontend.example', Cookie: 'xiaoan_guest=guest-token', 'x-xiaoan-guest-check': 'browser-forged' }, body: JSON.stringify({ message: '合成测试' }),
+  }))
+  assert.equal(response.status, 200)
 })
 
 test('guest cannot claim guest chats without an account', async () => {

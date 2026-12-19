@@ -31,6 +31,7 @@ Key Vault 注入。现有 `xiaoan-web` 还需设置 `BACKEND_API_URL=http://xiao
 - `FRONTEND_ORIGIN`：此站点的完整源地址，如 `http://localhost:3000`。后端的 Origin allowlist 必须包含相同值。
 - `BACKEND_API_KEY`：仅在自设 API 网关要求密钥时填写，保存在服务端。Pilot 游客模式依靠 Cookie，无需 Dify Key。
 - `BACKEND_API_KEY_HEADER`：使用 `api-key`、`x-api-key` 或 `ocp-apim-subscription-key`；Authorization 保留给 Clerk 身份。
+- `BOT_VERIFICATION_SECRET`：可选的服务端密钥。只有能提供由边缘验证器签发的短期 `xiaoan-edge/xiaoan-bot-verdict` 签名断言时，前端才会向后端生成访客网关断言；未配置或验证失败时不会签发。
 
 旧的 `NEXT_PUBLIC_APP_KEY`、`NEXT_PUBLIC_API_URL` 已不再使用，请从部署配置中移除。
 `.env.local` 不提交到 Git；已有真实配置未被本次重构覆盖。
