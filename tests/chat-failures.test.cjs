@@ -205,10 +205,12 @@ test('too-long input stays visible with a fixed reply and is never sent', async 
   assert.equal(harness.reports.length, 0)
 })
 
-test('retry replaces the failed local turn instead of duplicating it', async () => {
+test('saved failure cannot be sent again by the retry action', async () => {
   const fallback = { kind: 'fixed_support', version: 'approved-test', message: '固定支持', can_continue: true, resource_url: 'https://xiaoan.app/resources' }
   const harness = await chatHarness({ sendError: new ChatApiError(503, '固定支持', 'r1', undefined, 'upstream_content_filtered', fallback) })
   await harness.hook.send('原问题')
-  await harness.hook.send('原问题', { replaceFailed: true })
+  assert.equal(harness.failure().retry, undefined)
+  harness.hook.retry()
+  assert.equal(harness.reports.length, 1)
   assert.deepEqual(harness.chatList().map(item => item.content), ['原问题', '固定支持'])
 })

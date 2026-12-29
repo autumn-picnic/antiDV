@@ -3,6 +3,7 @@ import type { ChatDebug, CompletedResponse, ConversationSummary, ConversationVie
 import type { FailureInput } from '../lib/feedback/failure-validation'
 
 export class ChatApiError extends Error {
+  conversationId?: string
   constructor(public status: number, message: string, public responseId?: string, public guard?: GuardDiagnostic, public code?: string, public fallback?: FixedFallback, public debug?: ChatDebug) {
     super(message)
   }
@@ -41,9 +42,31 @@ function httpMessage(status: number) {
   return '小安暂时无法提供服务，请稍后重试'
 }
 
+const conflicts = new Map([
+  ['request_in_progress', '这条消息仍在处理中，请稍后刷新会话记录。'],
+  ['request_failed', '这条消息未能完成，已保存失败记录。请刷新会话记录。'],
+  ['request_expired', '这条消息的记录已过期，请核对会话记录。'],
+  ['request_mismatch', '消息内容或设置已变化，请核对会话记录。'],
+  ['guest_session_required', '请允许浏览器使用 Cookie 后重新发起对话。'],
+])
+
 async function request(path: string, init: RequestInit = {}) {
   const response = await fetch(`/v1${path}`, { ...init, credentials: 'include', cache: 'no-store' })
   if (!response.ok || response.status === 202) {
+    if (response.status === 409) {
+      const data = await response.json().catch(() => null)
+      const message = conflicts.get(data?.code)
+      if (message) {
+        const seconds = Number(response.headers.get('Retry-After'))
+        const wait = data.code === 'request_in_progress' && Number.isSafeInteger(seconds) && seconds > 0
+          ? `建议 ${seconds} 秒后再试。` : ''
+        const error = new ChatApiError(409, message + wait,
+          typeof data.response_id === 'string' ? data.response_id : undefined, undefined, data.code)
+        if (typeof data.conversation_id === 'string') { error.conversationId = data.conversation_id }
+        throw error
+      }
+      throw new ChatApiError(409, httpMessage(409))
+    }
     if (response.status === 503 && response.headers.get('content-type')?.includes('application/json')) {
       const body = await response.json().catch(() => null)
       const detail = body?.detail ?? body
@@ -58,8 +81,20 @@ async function request(path: string, init: RequestInit = {}) {
   return response
 }
 
-export async function createConversation(signal?: AbortSignal, temporary = false): Promise<{ conversation_id: string, policy?: import('../types/privacy').ConversationPolicy }> {
-  const data = await (await request(`/conversations${temporary ? '?temporary=true' : ''}`, { method: 'POST', signal })).json()
+/** In-memory only. A retry must never bootstrap a different guest after a send. */
+export interface ChatRequest { requestId: string, bootstrapped?: boolean }
+
+async function bootstrap(operation: ChatRequest, signal?: AbortSignal) {
+  if (operation.bootstrapped) { return }
+  await request('/conversations/bootstrap', { method: 'POST', signal })
+  operation.bootstrapped = true
+}
+
+export async function createConversation(signal?: AbortSignal, temporary = false, operation: ChatRequest = { requestId: crypto.randomUUID() }): Promise<{ conversation_id: string, policy?: import('../types/privacy').ConversationPolicy }> {
+  await bootstrap(operation, signal)
+  const query = new URLSearchParams({ request_id: operation.requestId })
+  if (temporary) { query.set('temporary', 'true') }
+  const data = await (await request(`/conversations?${query}`, { method: 'POST', signal })).json()
   if (typeof data.conversation_id !== 'string' || !data.conversation_id) { throw new ChatApiError(502, '会话服务返回格式无效') }
   return data
 }
@@ -290,12 +325,13 @@ export async function readChatStream(
   }
 }
 
-export async function sendChatMessage(id: string, message: string, callbacks: StreamCallbacks, signal: AbortSignal, debug = false) {
+export async function sendChatMessage(id: string, message: string, callbacks: StreamCallbacks, signal: AbortSignal, debug = false, operation: ChatRequest = { requestId: crypto.randomUUID() }) {
   if (!message.trim() || Array.from(message).length > 4000) { throw new ChatApiError(422, httpMessage(422)) }
+  if (id === '-1') { await bootstrap(operation, signal) }
   const response = await request(`/conversations/${id === '-1' ? 'new' : encodeURIComponent(id)}/responses/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
-    body: JSON.stringify({ message, debug }),
+    body: JSON.stringify({ message, debug, request_id: operation.requestId }),
     signal,
   })
   return readChatStream(response, id, callbacks)

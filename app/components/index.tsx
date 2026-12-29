@@ -227,7 +227,7 @@ const ChatPage: FC<IMainProps> = ({ initialSettings, historyReturn }) => {
                   {debugEnabled && !failure.fallback && failure.debug && <DebugPanel debug={failure.debug} />}
                   {debugEnabled && failure.guard && <p className="mt-2"><GuardSummary guard={failure.guard} /></p>}
                   <button type='button' disabled={busy} onClick={() => void recover()} className='mr-4 mt-2 underline'>刷新会话记录</button>
-                  {failure.query && !failure.needsRecovery && <button type='button' disabled={busy} onClick={retry} className='mt-2 underline'>重试这条消息</button>}
+                  {failure.retry && !failure.needsRecovery && <button type='button' disabled={busy} onClick={retry} className='mt-2 underline'>重试这条消息</button>}
                 </div>
               )}
               {reviewError && <p role='alert' className='my-3 text-sm text-amber-800'>{reviewError}</p>}

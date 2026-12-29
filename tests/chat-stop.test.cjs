@@ -13,7 +13,7 @@ function deferred() {
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
 // Exercise the real hook across renders, with controllable network and paint delays.
-async function harness({ delayedCreate = false, delayedPaint = false, temporaryPolicy = { mode: 'ephemeral' } } = {}) {
+async function harness({ delayedCreate = false, delayedPaint = false, temporaryPolicy = { mode: 'ephemeral' }, turns = [], beforeStart = false, omitStart = 0 } = {}) {
   const slots = []; const effects = []; const requests = []; const renderers = []; const reports = []
   let cursor = 0; let first = true; let completed = 0
   const react = {
@@ -36,12 +36,13 @@ async function harness({ delayedCreate = false, delayedPaint = false, temporaryP
     ChatApiError: class extends Error {},
     fetchConversations: async () => [],
     fetchCurrentConversation: async () => null,
+    fetchConversation: async id => ({ conversation_id: id, turns }),
     createConversation: async (signal, temporary) => temporary ? { conversation_id: 'temp', policy: temporaryPolicy } : delayedCreate ? creation.promise : { conversation_id: 'c1' },
-    async sendChatMessage(id, message, callbacks, signal) {
+    async sendChatMessage(id, message, callbacks, signal, debug, operation) {
       if (delayedCreate) { await creation.promise; if (signal.aborted) throw new Error("aborted") }
-      const request = { ...deferred(), id, message, callbacks, signal }
+      const request = { ...deferred(), id, message, callbacks, signal, operation }
       requests.push(request)
-      callbacks.onStart(`r${requests.length}`, id === '-1' ? 'c1' : undefined)
+      if (requests.length !== omitStart && (!beforeStart || requests.length > 1)) { callbacks.onStart(`r${requests.length}`, id === '-1' ? 'c1' : undefined) }
       return request.promise
     },
     saveChatFailure: async report => { reports.push(report) },
@@ -81,17 +82,107 @@ async function harness({ delayedCreate = false, delayedPaint = false, temporaryP
   mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText, filename)
-  function render() {
+  function render(authKey) {
     cursor = 0
-    const result = mod.exports.default({ authReady: true, signedIn: false, onCompleted() { completed++ } })
+    const result = mod.exports.default({ authReady: true, signedIn: Boolean(authKey), authKey, onCompleted() { completed++ } })
     first = false
     return result
   }
   render()
   for (const effect of effects) { effect() }
   await tick()
-  return { render, requests, renderers, reports, creation, completions: () => completed }
+  return { render, requests, renderers, reports, creation, ChatApiError: api.ChatApiError, completions: () => completed }
 }
+
+for (const beforeStart of [true, false]) {
+  test(`explicit retry uses original route, text and key across stream interruption, beforeStart=${beforeStart}`, async () => {
+    const h = await harness({ beforeStart })
+    const message = ' 合成测试 '
+    const sending = h.render().send(message)
+    const first = h.requests[0]
+    first.reject(new Error('offline'))
+    await sending
+    await h.render().recover()
+    h.render('another-account').retry()
+    assert.equal(h.requests.length, 1)
+    h.render().retry()
+    const retry = h.requests[1]
+    assert.equal(retry.id, '-1')
+    assert.equal(retry.message, message)
+    assert.ok(first.operation.requestId)
+    assert.equal(retry.operation.requestId, first.operation.requestId)
+    retry.resolve({ response_id: 'r2' })
+    await tick()
+    assert.equal(h.render().conversationList.length, 1)
+    assert.equal(h.render().chatList.length, 2)
+    const again = h.render().send(message)
+    assert.notEqual(h.requests[2].operation.requestId, first.operation.requestId)
+    assert.equal(h.requests[2].id, 'c1')
+    h.requests[2].resolve({ response_id: 'r3' })
+    await again
+  })
+}
+
+test('committed reply recovers from history without another generation', async () => {
+  const h = await harness({ turns: [{ response_id: 'r1', user: '测试', assistant: '已保存' }] })
+  const sending = h.render().send('测试')
+  h.requests[0].reject(new Error('offline'))
+  await sending
+  await h.render().recover()
+  h.render().retry()
+  assert.equal(h.requests.length, 1)
+  assert.equal(h.render().chatList.at(-1).content, '已保存')
+  assert.equal(h.render().failure, null)
+})
+
+test('pending retry preserves the response ID and does not generate an extra failure report', async () => {
+  const turns = []
+  const h = await harness({ turns, omitStart: 2 })
+  const sending = h.render().send('测试')
+  h.requests[0].reject(new Error('offline'))
+  await sending
+  await h.render().recover()
+  h.render().retry()
+  h.requests[1].reject(Object.assign(new h.ChatApiError('请稍后刷新'), { status: 409, code: 'request_in_progress', conversationId: 'c1' }))
+  await tick()
+  assert.equal(h.reports.length, 1)
+  assert.equal(h.render().chatList.length, 1)
+  turns.push({ response_id: 'r1', user: '测试', assistant: '已保存' })
+  await h.render().recover()
+  assert.equal(h.render().failure, null)
+  assert.equal(h.render().chatList.length, 2)
+})
+
+test('replay cannot duplicate an answer already loaded by history recovery', async () => {
+  const turns = [{ response_id: 'r3', user: '测试', assistant: '已保存' }]
+  const h = await harness({ turns, omitStart: 2 })
+  const first = h.render().send('开始')
+  h.requests[0].resolve({ response_id: 'r1' })
+  await first
+  const second = h.render().send('测试')
+  h.requests[1].reject(new Error('offline'))
+  await second
+  await h.render().recover()
+  h.render().retry()
+  h.requests[2].resolve({ response_id: 'r3' })
+  await tick()
+  assert.equal(h.render().chatList.length, 2)
+  assert.equal(h.render().chatList.at(-1).content, '已保存')
+  assert.equal(h.completions(), 1)
+})
+
+test('terminal conflicts never offer a generation retry', async () => {
+  for (const code of ['request_failed', 'request_expired', 'request_mismatch', 'guest_session_required']) {
+    const h = await harness({ beforeStart: true })
+    const sending = h.render().send('测试')
+    h.requests[0].reject(Object.assign(new h.ChatApiError('冲突'), { status: 409, code, conversationId: 'c1' }))
+    await sending
+    await h.render().recover()
+    h.render().retry()
+    assert.equal(h.requests.length, 1)
+    assert.equal(h.reports.length, 0)
+  }
+})
 
 for (const settlement of ['resolve', 'reject']) {
   test(`stop unlocks immediately; late ${settlement} cannot overwrite or unlock the next send`, async () => {
