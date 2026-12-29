@@ -21,6 +21,7 @@ function allowedMethods(path: string): string[] {
   if (/^\/v1\/conversations\/[a-zA-Z0-9_-]+\/memory\/actions$/.test(path)) { return ['POST'] }
   if (path === '/v1/config/models') { return ['GET'] }
   if (path === '/v1/conversations') { return ['GET', 'POST'] }
+  if (path === '/v1/conversations/bootstrap') { return ['POST'] }
   if (path === '/v1/me/claim-guest') { return ['POST'] }
   if (/^\/v1\/conversations\/(?:current|[a-zA-Z0-9_-]+)$/.test(path)) { return ['GET', 'DELETE'] }
   if (/^\/v1\/conversations\/[a-zA-Z0-9_-]+\/responses(?:\/stream)?$/.test(path)) { return ['POST'] }
@@ -28,7 +29,7 @@ function allowedMethods(path: string): string[] {
 }
 
 function isGuestChatRequest(method: string, path: string) {
-  return method === 'POST' && (path === '/v1/conversations'
+  return method === 'POST' && (path === '/v1/conversations' || path === '/v1/conversations/bootstrap'
     || /^\/v1\/conversations\/[a-zA-Z0-9_-]+\/responses(?:\/stream)?$/.test(path))
 }
 
@@ -176,6 +177,8 @@ export async function proxyChatflow(request: NextRequest) {
       'X-Accel-Buffering': 'no',
       'Content-Type': response.headers.get('content-type') || 'application/json',
     })
+    const retryAfter = response.headers.get('Retry-After')
+    if (retryAfter) { responseHeaders.set('Retry-After', retryAfter) }
     // Node 22 Headers keeps multiple Set-Cookie lines separate (including Expires commas).
     for (const cookie of response.headers.getSetCookie()) {
       if (cookieNames.has(cookie.slice(0, cookie.indexOf('='))) || (path === '/v1/me' && cookie.startsWith(`${deletionReceipt}=`))) { responseHeaders.append('Set-Cookie', cookie) }

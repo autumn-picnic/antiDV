@@ -151,7 +151,9 @@ test('native send uses message/debug:false, Cookie credentials and no retry', as
     assert.equal(url, '/v1/conversations/c1/responses/stream')
     assert.equal(init.credentials, 'include')
     assert.equal(init.cache, 'no-store')
-    assert.deepEqual(JSON.parse(init.body), { message: '合成测试', debug: false })
+    const { request_id, ...body } = JSON.parse(init.body)
+    assert.match(request_id, /^[a-f0-9-]{36}$/)
+    assert.deepEqual(body, { message: '合成测试', debug: false })
     return stream(start + done)
   }
   await api.sendChatMessage('c1', '合成测试', { onDelta() {} }, new AbortController().signal)
@@ -162,11 +164,57 @@ test('debug mode explicitly requests diagnostics without retrying generation', a
   let calls = 0
   globalThis.fetch = async (_url, init) => {
     calls++
-    assert.deepEqual(JSON.parse(init.body), { message: '合成测试', debug: true })
+    const { request_id, ...body } = JSON.parse(init.body)
+    assert.match(request_id, /^[a-f0-9-]{36}$/)
+    assert.deepEqual(body, { message: '合成测试', debug: true })
     return stream(start + frame('debug', { debug: { output_guard: { status: 'allow', regenerated: false } } }) + done)
   }
   const result = await api.sendChatMessage('c1', '合成测试', { onDelta() {} }, new AbortController().signal, true)
   assert.equal(result.debug.output_guard.status, 'allow')
+  assert.equal(calls, 1)
+})
+
+test('first send retries with one bootstrap and one immutable request ID', async () => {
+  const calls = []
+  const op = { requestId: crypto.randomUUID() }
+  globalThis.fetch = async (path, init) => {
+    calls.push(path)
+    assert.equal(init.credentials, 'include')
+    if (path.endsWith('/bootstrap')) { return new Response(null, { status: 204 }) }
+    assert.deepEqual(JSON.parse(init.body), { message: '测试', debug: false, request_id: op.requestId })
+    if (calls.length === 2) { throw new Error('offline') }
+    return stream(start + done)
+  }
+  const send = () => api.sendChatMessage('-1', '测试', { onDelta() {} }, new AbortController().signal, false, op)
+  await assert.rejects(send(), /offline/)
+  await send()
+  assert.deepEqual(calls, ['/v1/conversations/bootstrap', '/v1/conversations/new/responses/stream', '/v1/conversations/new/responses/stream'])
+})
+
+test('standalone creation carries its key across an ambiguous retry', async () => {
+  const calls = []
+  const op = { requestId: crypto.randomUUID() }
+  globalThis.fetch = async path => {
+    calls.push(path)
+    if (path.endsWith('/bootstrap')) { return new Response(null, { status: 204 }) }
+    if (calls.length === 2) { throw new Error('offline') }
+    return Response.json({ conversation_id: 'c1' })
+  }
+  await assert.rejects(api.createConversation(undefined, true, op), /offline/)
+  await api.createConversation(undefined, true, op)
+  assert.equal(calls.length, 3)
+  assert.equal(calls[1], `/v1/conversations?request_id=${op.requestId}&temporary=true`)
+  assert.equal(calls[1], calls[2])
+})
+
+test('pending request exposes retry interval and conversation but never auto-retries', async () => {
+  let calls = 0
+  globalThis.fetch = async () => {
+    calls++
+    return Response.json({ code: 'request_in_progress', conversation_id: 'c1' }, { status: 409, headers: { 'Retry-After': '5' } })
+  }
+  await assert.rejects(api.sendChatMessage('c1', '合成测试', { onDelta() {} }, new AbortController().signal),
+    error => error.code === 'request_in_progress' && error.conversationId === 'c1' && error.message.includes('5 秒'))
   assert.equal(calls, 1)
 })
 
@@ -320,40 +368,43 @@ test('guest can create a conversation and receive its HttpOnly credential', asyn
   assert.match(response.headers.getSetCookie()[0], /HttpOnly/)
 })
 
-test('guest chat forwards a gateway assertion only after a valid edge bot verdict', async () => {
-  mockActor = null
-  process.env.BACKEND_API_URL = 'https://backend.example'
-  process.env.FRONTEND_ORIGIN = 'https://frontend.example'
-  process.env.FEEDBACK_CONTEXT_SECRET = 'test-gateway-secret-with-sufficient-entropy'
-  process.env.BOT_VERIFICATION_SECRET = 'test-edge-secret-with-sufficient-entropy'
-  const now = Math.floor(Date.now() / 1000)
-  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
-  const sign = (claims, secret) => {
-    const h = encode({ alg: 'HS256', typ: 'JWT' }); const p = encode(claims); const input = `${h}.${p}`
-    return `${input}.${createHmac('sha256', secret).update(input).digest('base64url')}`
-  }
-  let forwarded = false
-  globalThis.fetch = async (_, init) => {
-    const token = init.headers.get('x-xiaoan-guest-check')
-    assert.ok(token)
-    const [header, payload, signature] = token.split('.')
-    const input = `${header}.${payload}`
-    assert.equal(signature, createHmac('sha256', process.env.FEEDBACK_CONTEXT_SECRET).update(input).digest('base64url'))
-    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString())
-    assert.equal(claims.path, '/v1/conversations/c1/responses/stream')
-    assert.equal(claims.sub, createHash('sha256').update('guest-token').digest('hex'))
-    assert.equal(claims.bot, 'verified')
-    forwarded = true
-    return Response.json({ ok: true })
-  }
-  const verdict = sign({ iss: 'xiaoan-edge', aud: 'xiaoan-bot-verdict', path: '/v1/conversations/c1/responses/stream',
-    sub: createHash('sha256').update('guest-token').digest('hex'), bot: 'verified', iat: now, exp: now + 30 }, process.env.BOT_VERIFICATION_SECRET)
-  const response = await proxyChatflow(new NextRequest('https://frontend.example/v1/conversations/c1/responses/stream', {
-    method: 'POST', headers: { Origin: 'https://frontend.example', Cookie: 'xiaoan_guest=guest-token', 'x-xiaoan-bot-verdict': verdict }, body: JSON.stringify({ message: '合成测试' }),
-  }))
-  assert.equal(response.status, 200)
-  assert.equal(forwarded, true)
-})
+for (const route of ['/v1/conversations/c1/responses/stream', '/v1/conversations/bootstrap']) {
+  test(`guest gateway verifies edge bot verdict for ${route}`, async () => {
+    mockActor = null
+    process.env.BACKEND_API_URL = 'https://backend.example'
+    process.env.FRONTEND_ORIGIN = 'https://frontend.example'
+    process.env.FEEDBACK_CONTEXT_SECRET = 'test-gateway-secret-with-sufficient-entropy'
+    process.env.BOT_VERIFICATION_SECRET = 'test-edge-secret-with-sufficient-entropy'
+    const now = Math.floor(Date.now() / 1000)
+    const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
+    const sign = (claims, secret) => {
+      const h = encode({ alg: 'HS256', typ: 'JWT' }); const p = encode(claims); const input = `${h}.${p}`
+      return `${input}.${createHmac('sha256', secret).update(input).digest('base64url')}`
+    }
+    let forwarded = false
+    globalThis.fetch = async (_, init) => {
+      const token = init.headers.get('x-xiaoan-guest-check')
+      assert.ok(token)
+      const [header, payload, signature] = token.split('.')
+      const input = `${header}.${payload}`
+      assert.equal(signature, createHmac('sha256', process.env.FEEDBACK_CONTEXT_SECRET).update(input).digest('base64url'))
+      const claims = JSON.parse(Buffer.from(payload, 'base64url').toString())
+      assert.equal(claims.path, route)
+      assert.equal(claims.sub, createHash('sha256').update('guest-token').digest('hex'))
+      assert.equal(claims.bot, 'verified')
+      forwarded = true
+      return Response.json({ code: 'request_in_progress' }, { status: 409, headers: { 'Retry-After': '7' } })
+    }
+    const verdict = sign({ iss: 'xiaoan-edge', aud: 'xiaoan-bot-verdict', path: route,
+      sub: createHash('sha256').update('guest-token').digest('hex'), bot: 'verified', iat: now, exp: now + 30 }, process.env.BOT_VERIFICATION_SECRET)
+    const response = await proxyChatflow(new NextRequest(`https://frontend.example${route}`, {
+      method: 'POST', headers: { Origin: 'https://frontend.example', Cookie: 'xiaoan_guest=guest-token', 'x-xiaoan-bot-verdict': verdict }, body: JSON.stringify({ message: '合成测试' }),
+    }))
+    assert.equal(response.status, 409)
+    assert.equal(response.headers.get('Retry-After'), '7')
+    assert.equal(forwarded, true)
+  })
+}
 
 test('guest chat does not mint a gateway assertion without edge verification', async () => {
   mockActor = null

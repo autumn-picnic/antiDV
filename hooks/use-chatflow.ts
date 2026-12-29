@@ -5,6 +5,7 @@ import { summarizeConversationTitle } from '../utils/conversation-title'
 import { createStreamRenderer } from '../utils/stream-renderer'
 import { ChatApiError, claimGuestHistory, fetchModelConversationTitle, fetchConversationFirstMessage, createConversation, deleteConversation, fetchConversation, fetchConversationLatest, fetchConversationPage, fetchConversations, fetchCurrentConversation, sendChatMessage, fetchReviews, saveReview, saveChatFailure } from '../service'
 import type { ConversationItem } from '../types/app'
+import type { ChatRequest } from '../service'
 import type { ConversationView, DebugChatItem, GuardDiagnostic, ChatDebug, ReplyWaiting } from '../types/chatflow'
 import { localFallback } from '../lib/chat/local-fallback'
 
@@ -28,7 +29,8 @@ function errorMessage(error: unknown) {
 
 export interface ChatOperation { id: string, conversationId: string, kind: 'sending' | 'completed' | 'stopped' | 'failed', content?: string, responseId?: string, safetyLevel?: import('../types/chatflow').SafetyLevel }
 
-interface Failure { message: string, query?: string, conversationId?: string, responseId?: string, needsRecovery?: boolean, debug?: ChatDebug, guard?: GuardDiagnostic, attemptId?: string, fallback?: ChatApiError['fallback'], localTurn?: DebugChatItem[] }
+interface Retry extends ChatRequest { origin: string, authKey?: string, signedIn: boolean, responseId?: string }
+interface Failure { message: string, query?: string, conversationId?: string, responseId?: string, needsRecovery?: boolean, debug?: ChatDebug, guard?: GuardDiagnostic, attemptId?: string, fallback?: ChatApiError['fallback'], localTurn?: DebugChatItem[], retry?: Retry, savedFailure?: boolean }
 
 /** The user's message plus a fixed reply, so a failed turn never vanishes from the thread. */
 function failedTurn(id: string, message: string, options: { delivered: boolean, fallback?: ChatApiError['fallback'], debug?: ChatDebug }): DebugChatItem[] {
@@ -67,6 +69,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
   const [reviewError, setReviewError] = useState('')
   const [operation, setOperation] = useState<ChatOperation | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
+  const creation = useRef<(ChatRequest & { temporary: boolean }) | null>(null)
   const [olderHistory, setOlderHistory] = useState<{ id: string, before: number } | null>(null)
   const [historyImport, setHistoryImport] = useState<{ status: 'loading' | 'success' | 'error', count?: number } | null>(null)
   const importRequest = useRef<AbortController | null>(null)
@@ -210,6 +213,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     setOlderHistory(null)
     setFailure(null)
     removedDuringInit.current.clear()
+    creation.current = null
     interaction.current = 0
     setHistoryImport(null)
     const abort = new AbortController()
@@ -400,6 +404,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
 
   async function selectConversation(id: string) {
     if (!start()) { return false }
+    creation.current = null
     setOperation(null)
     try {
       if (id === '-1') { setConversationId('-1'); setPolicyView(null); setChatList([]); setOlderHistory(null); return true }
@@ -423,9 +428,12 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
   async function prepareConversation(temporary = false) {
     if (!temporary && conversationId !== '-1') { return conversationId }
     if (!start()) { return null }
+    const abort = controller.current!
+    if (creation.current?.temporary !== temporary) { creation.current = { requestId: crypto.randomUUID(), temporary } }
     try {
-      const created = await createConversation(controller.current!.signal, temporary)
-      if (!mounted.current) { return null }
+      const created = await createConversation(abort.signal, temporary, creation.current)
+      if (!mounted.current || controller.current !== abort || abort.signal.aborted) { return null }
+      creation.current = null
       if (temporary) {
         if (created.policy?.mode !== 'ephemeral') {
           setFailure({ message: '暂时无法开启临时对话，请稍后再试。' })
@@ -443,18 +451,22 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
       return created.conversation_id
     }
     catch (error) {
-      if (mounted.current) { setFailure({ message: errorMessage(error) }) }
+      if (mounted.current && controller.current === abort && !abort.signal.aborted) {
+        if (error instanceof ChatApiError && error.status === 409) { creation.current = null }
+        setFailure({ message: errorMessage(error) })
+      }
       return null
     }
-    finally { finish() }
+    finally { if (controller.current === abort) { finish() } }
   }
 
-  async function send(message: string, { replaceFailed = false }: { replaceFailed?: boolean } = {}) {
+  async function send(message: string, retry?: Retry) {
+    if (retry && (!authReady || retry.authKey !== authKey || retry.signedIn !== signedIn)) { return }
     if (!message.trim() || Array.from(message).length > 4000) {
       if (message.trim() && !lock.current) {
         const attemptId = crypto.randomUUID()
         const localTurn = failedTurn(attemptId, message, { delivered: false })
-        setChatList(list => [...(replaceFailed ? withoutTrailingFailure(list) : list), ...localTurn])
+        setChatList(list => [...list, ...localTurn])
         setOperation({ id: attemptId, conversationId, kind: 'failed' })
         setFailure({ attemptId, message: '请输入 1–4000 字的消息', query: message, localTurn })
         return
@@ -468,8 +480,10 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     const abort = controller.current!
     const isActive = () => mounted.current && controller.current === abort && !abort.signal.aborted
     let streamRenderer: ReturnType<typeof createStreamRenderer> | null = null
-    const committed = replaceFailed ? withoutTrailingFailure(chatList) : chatList
+    creation.current = null
+    const committed = retry ? withoutTrailingFailure(chatList) : chatList
     const attemptId = crypto.randomUUID()
+    const operation: Retry = retry ? { ...retry } : { requestId: attemptId, origin: conversationId, authKey, signedIn }
     let text = ''
     setOperation({ id: attemptId, conversationId, kind: 'sending' })
     cancelSend.current = () => {
@@ -485,14 +499,15 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
       finish()
     }
     let id = conversationId
-    let responseId: string | undefined
+    let responseId = operation.responseId
+    let alreadyVisible = false
     let startedGeneration = false
     let reasoning = ''
     const pendingId = `pending-${Date.now()}`
     const waiting: ReplyWaiting = { startedAt: Date.now(), received: false, activity: 0 }
     let question: DebugChatItem = { id: `question-${pendingId}`, content: message, isAnswer: false, delivery: 'sending' }
     const renderPending = () => {
-      if (isActive()) { setChatList([...committed, question, { id: pendingId, content: text, reasoning, isAnswer: true, waiting: { ...waiting } }]) }
+      if (isActive() && !alreadyVisible) { setChatList([...committed, question, { id: pendingId, content: text, reasoning, isAnswer: true, waiting: { ...waiting } }]) }
     }
     try {
       setChatList([...committed, question, { id: pendingId, content: '', isAnswer: true, waiting: { ...waiting } }])
@@ -502,17 +517,20 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
       })
       renderer.current = streamRenderer
       startedGeneration = true
-      const completed = await sendChatMessage(id, message, {
+      const completed = await sendChatMessage(operation.origin, message, {
         onStart: (value, newId) => {
           if (!isActive()) { return }
           responseId = value
+          // History refreshed before the first SSE header can already contain this reply.
+          alreadyVisible = Boolean(retry) && committed.some(item => item.isAnswer && item.id === value)
+          if (alreadyVisible) { setChatList(committed) }
           waiting.received = true
           question = { ...question, delivery: 'sent' }
           renderPending()
           if (newId) {
             id = newId
             setConversationId(id)
-            setConversationList(list => [{ id, name: '新对话', inputs: null, introduction: '' }, ...list])
+            setConversationList(list => list.some(item => item.id === id) ? list : [{ id, name: '新对话', inputs: null, introduction: '' }, ...list])
           }
         },
         onReasoningDelta: (delta) => {
@@ -530,10 +548,11 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
         onDelta: (delta) => {
           if (isActive()) { streamRenderer?.push(delta) }
         },
-      }, abort.signal, debugEnabled)
+      }, abort.signal, debugEnabled, operation)
       if (!isActive()) { return }
       await streamRenderer.finish()
       if (!isActive()) { return }
+      if (alreadyVisible) { setOperation(null); return }
       setChatList([...committed, { ...question, id: `question-${completed.response_id}`, delivery: undefined }, {
         id: completed.response_id,
         content: text,
@@ -552,7 +571,19 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
       if (!isActive()) { return }
       firstReplyStart.current = null
       streamRenderer?.cancel()
+      if (alreadyVisible) { setOperation(null); setChatList(committed); return }
       const expired = error instanceof ChatApiError && error.status === 404
+      const conflict = error instanceof ChatApiError && error.status === 409 ? error : undefined
+      if (id === '-1' && conflict?.conversationId) { id = conflict.conversationId; setConversationId(id) }
+      const finalConflict = conflict && conflict.code !== 'request_in_progress'
+      if (conflict?.code === 'request_in_progress') {
+        const localTurn: DebugChatItem[] = [{ ...question, delivery: 'sent', localFailure: true }]
+        setChatList([...committed, ...localTurn])
+        setOperation(null)
+        setFailure({ attemptId, query: message, conversationId: id === '-1' ? undefined : id,
+          message: conflict.message, needsRecovery: true, localTurn, responseId, retry: { ...operation, responseId } })
+        return
+      }
       const fixedFallback = error instanceof ChatApiError ? error.fallback : undefined
       const failedId = responseId || (error instanceof ChatApiError ? error.responseId : undefined) || attemptId
       // Keep the user's words on screen and answer with a fixed reply: the backend's when sent, otherwise a local one.
@@ -569,6 +600,8 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
       }
       setFailure({
         attemptId,
+        retry: expired || finalConflict || fixedFallback?.can_continue ? undefined : { ...operation, responseId },
+        savedFailure: conflict?.code === 'request_failed',
         message: errorMessage(error),
         query: message,
         conversationId: expired || id === '-1' ? undefined : id,
@@ -580,7 +613,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
         fallback: error instanceof ChatApiError ? error.fallback : undefined,
         localTurn,
       })
-      if (!abort.signal.aborted) {
+      if (!abort.signal.aborted && !conflict) {
         const status = error instanceof ChatApiError ? error.status : 0
         const code = error instanceof ChatApiError ? error.code : undefined
         const guard = error instanceof ChatApiError ? error.guard?.status : undefined
@@ -611,14 +644,14 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
   async function recover() {
     const failed = failure
     if (!failed || !start()) { return }
+    const abort = controller.current!
     try {
-      await refreshList(controller.current!.signal)
-      const current = await fetchCurrentConversation(controller.current!.signal)
-      const view = failed.conversationId && failed.conversationId !== current?.conversation_id
-        ? await fetchConversation(failed.conversationId, controller.current!.signal)
-        : current
-      if (!mounted.current) { return }
-      const saved = Boolean(failed.responseId && view?.turns.some(turn => turn.response_id === failed.responseId))
+      await refreshList(abort.signal)
+      // Without a start event the current cookie may still point to a different conversation.
+      const view = failed.conversationId ? await fetchConversation(failed.conversationId, abort.signal)
+        : failed.query ? null : await fetchCurrentConversation(abort.signal)
+      if (!mounted.current || controller.current !== abort || abort.signal.aborted) { return }
+      const saved = failed.savedFailure || Boolean(failed.responseId && view?.turns.some(turn => turn.response_id === failed.responseId))
       // Server history is the source of truth; an unsaved failed turn stays visible only in its own conversation.
       const keepLocal = !saved && failed.localTurn && (!view || view.conversation_id === failed.conversationId)
       setConversationId(view?.conversation_id || '-1')
@@ -628,13 +661,12 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
         rememberTitle(view.conversation_id, view.turns[0]?.user || '')
         void updateModelTitle(view.conversation_id, view.turns.length === 1 && Boolean(failed.responseId) && view.turns[0].response_id === failed.responseId && view.turns[0].status !== 'failed')
       }
-      const committed = failed.responseId && view?.turns.some(turn => turn.response_id === failed.responseId)
-      if (failed.query && !committed) {
-        setFailure({ ...failed, message: failed.fallback?.message || '已刷新记录。请核对是否已有回复，再决定是否重试。', needsRecovery: false })
+      if (failed.query && failed.retry && !saved) {
+        setFailure({ ...failed, fallback: undefined, message: '尚未确认回复已保存。重试将沿用原请求编号。', needsRecovery: false })
       }
     }
     catch (error) {
-      if (mounted.current) {
+      if (mounted.current && controller.current === abort && !abort.signal.aborted) {
         if (error instanceof ChatApiError && error.status === 404) {
           setConversationId('-1'); setChatList(failed.localTurn ?? [])
           setFailure({ message: error.message, query: failed.query, needsRecovery: false, localTurn: failed.localTurn })
@@ -642,7 +674,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
         else { setFailure({ ...failed, message: errorMessage(error), needsRecovery: true }) }
       }
     }
-    finally { finish() }
+    finally { if (controller.current === abort) { finish() } }
   }
 
   async function remove(ids: string[] | null) {
@@ -695,7 +727,7 @@ export default function useChatflow({ authReady, signedIn, debug = false, onComp
     dismissHistoryImportError: () => setHistoryImport(current => current?.status === 'error' ? null : current),
     retryHistoryImport,
     recover,
-    retry: () => { if (failure?.query && !failure.needsRecovery) { void send(failure.query, { replaceFailed: true }) } },
+    retry: () => { if (failure?.query && failure.retry && !failure.needsRecovery) { void send(failure.query, failure.retry) } },
     stop: () => cancelSend.current?.(),
     remove: (id: string) => remove([id]),
     clearAll: () => remove(null),
